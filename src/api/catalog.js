@@ -1,10 +1,14 @@
-import { createApiClient } from './api.js';
-
 export function createCatalogApi({ request }) {
   return {
     async getCatalog(outletId, params = {}) {
+      if (!outletId || typeof outletId !== 'string') {
+        throw new Error('Outlet aktif belum dipilih.');
+      }
       const query = new URLSearchParams(params).toString();
-      const path = query ? `/outlets/${outletId}/catalog?${query}` : `/outlets/${outletId}/catalog`;
+      const encodedOutletId = encodeURIComponent(outletId);
+      const path = query
+        ? `/outlets/${encodedOutletId}/catalog?${query}`
+        : `/outlets/${encodedOutletId}/catalog`;
       const data = await request.get(path);
       return data;
     },

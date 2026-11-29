@@ -78,12 +78,20 @@ export default function StockRequestsScreen() {
   }, [outletId, getApi]);
 
   useEffect(() => {
-    loadRequests();
-    if (role === 'CREW') loadStocks();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      loadRequests();
+      if (role === 'CREW') loadStocks();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadRequests, loadStocks, role]);
 
   const openCreate = useCallback(() => {
-    setForm({ inventoryItemId: stocks[0]?.id || '', quantity: '', note: '' });
+    const firstId = stocks[0]?.inventoryItemId ?? stocks[0]?.id ?? '';
+    setForm({ inventoryItemId: firstId, quantity: '', note: '' });
     setError(null);
     setModal('create');
   }, [stocks]);
@@ -220,17 +228,21 @@ export default function StockRequestsScreen() {
           {error && <Notice message={error} type="error" />}
           <Text style={styles.modalLabel}>Item Stok</Text>
           <View style={styles.chipRow}>
-            {stocks.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.chip, form.inventoryItemId === item.id && styles.chipActive]}
-                onPress={() => setForm({ ...form, inventoryItemId: item.id })}
-              >
-                <Text style={[styles.chipText, form.inventoryItemId === item.id && styles.chipTextActive]}>
-                  {item.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {stocks.map((item, idx) => {
+              const itemId = item.inventoryItemId ?? item.id ?? `stock-${idx}`;
+              const selected = form.inventoryItemId === itemId;
+              return (
+                <TouchableOpacity
+                  key={itemId}
+                  style={[styles.chip, selected && styles.chipActive]}
+                  onPress={() => setForm({ ...form, inventoryItemId: itemId })}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
           <Input label="Jumlah" value={form.quantity} onChangeText={(v) => setForm({ ...form, quantity: v })} placeholder="0" keyboardType="numeric" />
           <Input label="Catatan" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} placeholder="Opsional" />

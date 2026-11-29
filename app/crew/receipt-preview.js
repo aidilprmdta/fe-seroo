@@ -1,132 +1,308 @@
-// CrewReceiptPreviewScreen — Preview struk (receipt print preview untuk Crew)
-// Figma: 15 · Crew · Preview struk · Tablet · Prototype
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+// CrewReceiptPreviewScreen — struk dari transaksi yang dipilih + cetak/bagikan
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Alert, Share, ActivityIndicator } from 'react-native';
+import * as Print from 'expo-print';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import Card from '../../src/components/Card';
 import BaseButton from '../../src/components/BaseButton';
-import ScreenFrame from '../../src/components/ScreenFrame';
 import AppShell from '../../src/components/AppShell';
+import EmptyState from '../../src/components/EmptyState';
 import Notice from '../../src/components/Notice';
+import { createOrdersApi } from '../../src/api/orders';
+import { createApiRequestWrapper } from '../../src/api/api';
+import { buildReceiptSummary, extractOrderFromResponse } from '../../src/pos/receiptState';
 
 function formatRupiah(value) {
   if (!value) return '0';
   return Number(value).toLocaleString('id-ID');
 }
 
-const MOCK_RECEIPT = {
-  outlet: 'Seroo Rumbai',
-  date: '2026-11-24 14:30',
-  cashier: 'AKU',
-  items: [
-    { name: 'Teh Tarik Original', qty: 2, price: 15000 },
-    { name: 'Milo Serous', qty: 1, price: 12000 },
-    { name: 'Teh Hijau', qty: 1, price: 11000 },
-  ],
-  subtotal: 48000,
-  tax: 0,
-  total: 48000,
-  cashReceived: 50000,
-  change: 2000,
-  note: 'Pesanan dibayar tunai, tiap tagihan otomatis.' ,
-};
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"]/g, (char) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]
+  ));
+}
 
 export default function CrewReceiptPreviewScreen() {
-  const outletId = useAuth()?.selection?.activeOutletId || 'Outlet';
+  const { orderId, id } = useLocalSearchParams();
+  const targetOrderId = typeof orderId === 'string' ? orderId : typeof id === 'string' ? id : null;
+  const router = useRouter();
+  const { user, selection, apiRequest } = useAuth();
+  const outletId = selection?.activeOutletId;
+  const outletName =
+    user?.memberships?.find((m) => m.outletId === outletId)?.outletName || outletId || 'Outlet';
+
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(Boolean(targetOrderId));
+  const [printing, setPrinting] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadOrder = useCallback(async () => {
+    if (!outletId || !targetOrderId) {
+      setOrder(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const api = createOrdersApi({ request: createApiRequestWrapper(apiRequest) });
+      const data = await api.getOrder(outletId, targetOrderId);
+      const fetchedOrder = extractOrderFromResponse(data);
+      if (!fetchedOrder) {
+        throw new Error('Data transaksi tidak ditemukan.');
+      }
+      setOrder(fetchedOrder);
+    } catch (err) {
+      setOrder(null);
+      setError(err?.message || 'Struk gagal dimuat.');
+    } finally {
+      setLoading(false);
+    }
+  }, [outletId, targetOrderId, apiRequest]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadOrder();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadOrder]);
+
+  const receipt = buildReceiptSummary(order);
+  const items = receipt?.items ?? [];
+  const subtotal = receipt?.subtotal ?? 0;
+  const total = receipt?.total ?? 0;
+  const createdAt = receipt?.createdAt ?? null;
+  const cashier = receipt?.cashierName ?? '-';
+
+  const buildReceiptText = () =>
+    [
+      'Seroo',
+      outletName,
+      createdAt ? createdAt.toLocaleString('id-ID') : '',
+      `Kasir: ${cashier}`,
+      '',
+      ...items.map(
+        (item) =>
+          `${item.productName}${item.variantName ? ` (${item.variantName})` : ''} x${item.quantity} = ${formatRupiah(item.subtotal ?? Number(item.unitPrice || 0) * item.quantity)}`,
+      ),
+      '',
+      `Subtotal: ${formatRupiah(subtotal)}`,
+      `Total: ${formatRupiah(total)}`,
+      `Pembayaran: ${order?.paymentMethod || '-'}`,
+      '',
+      'Terima kasih sudah berbelanja!',
+    ].join('\n');
+
+  const buildReceiptHtml = () =>
+    `<html><head><meta charset="utf-8" /><style>
+      @page { size: 58mm auto; margin: 3mm; }
+      * { box-sizing: border-box; }
+      body {
+        font-family: monospace;
+        font-size: 11px;
+        line-height: 1.35;
+        width: 52mm;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 2mm 0;
+        color: #000;
+      }
+      h1 { font-size: 15px; text-align: center; margin: 0 0 4px; }
+      .center { text-align: center; }
+      table { width: 100%; border-collapse: collapse; }
+      td { vertical-align: top; padding: 2px 0; word-break: break-word; }
+      .right { text-align: right; white-space: nowrap; padding-left: 6px; }
+      hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+    </style></head><body>
+      <h1>Seroo</h1>
+      <div class="center">${escapeHtml(outletName)}</div>
+      <div class="center">${escapeHtml(createdAt ? createdAt.toLocaleString('id-ID') : '')}</div>
+      <div class="center">Kasir: ${escapeHtml(cashier)}</div>
+      <hr />
+      <table>
+        ${items
+          .map(
+            (item) => `<tr><td>${escapeHtml(item.productName)}${
+              item.variantName ? ` (${escapeHtml(item.variantName)})` : ''
+            } x${item.quantity}</td><td class="right">${formatRupiah(
+              item.subtotal ?? Number(item.unitPrice || 0) * item.quantity,
+            )}</td></tr>`,
+          )
+          .join('')}
+      </table>
+      <hr />
+      <table>
+        <tr><td>Subtotal</td><td class="right">${formatRupiah(subtotal)}</td></tr>
+        <tr><td><b>Total</b></td><td class="right"><b>${formatRupiah(total)}</b></td></tr>
+        <tr><td>Pembayaran</td><td class="right">${escapeHtml(order?.paymentMethod || '-')}</td></tr>
+      </table>
+      <hr />
+      <div class="center">Terima kasih sudah berbelanja!</div>
+    </body></html>`;
+
+  const handlePrint = async () => {
+    if (!order) return;
+    setPrinting(true);
+    try {
+      await Print.printAsync({ html: buildReceiptHtml() });
+    } catch {
+      Alert.alert(
+        'Cetak gagal',
+        'Perangkat ini belum punya layanan cetak. Pasang print service/printer, atau gunakan Bagikan Struk.',
+      );
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!order) return;
+    try {
+      await Share.share({ message: buildReceiptText() });
+    } catch {
+      // Pengguna menutup dialog bagikan.
+    }
+  };
 
   return (
     <AppShell
       navRole="crew"
-      active="receipt-preview"
+      active="recept"
       title="Preview Struk"
-      subtitle="Pratinjau struk & kirim ke printer."
+      subtitle={receipt ? `Order #${receipt.orderNumber} · cetak atau bagikan.` : 'Pilih transaksi untuk mencetak struk.'}
       roleLabel="CREW · OUTLET"
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={outletName}
+      scopeLabel={outletName}
       contentStyle={styles.container}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <Card style={styles.receiptCard}>
-          <View style={styles.receiptTop}>
-            <Text style={styles.receiptTitle}>Seroo</Text>
-            <Text style={styles.receiptOutlet}>{MOCK_RECEIPT.outlet}</Text>
-            <Text style={styles.receiptDate}>{MOCK_RECEIPT.date}</Text>
-            <Text style={styles.receiptCashier}>Cashier: {MOCK_RECEIPT.cashier}</Text>
-          </View>
+      <View style={styles.scrollContent}>
+        {error && <Notice message={error} type="error" />}
 
-          <View style={styles.receiptItemRow}>
-            <Text style={styles.receiptItemName}>{MOCK_RECEIPT.items[0].name}</Text>
-            <Text style={styles.receiptItemQty}>{MOCK_RECEIPT.items[0].qty} ×</Text>
-            <Text style={styles.receiptItemPrice}>{formatRupiah(MOCK_RECEIPT.items[0].price)}</Text>
+        {loading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator size="large" color={colors.light.primary} />
+            <Text style={styles.text}>Memuat struk…</Text>
           </View>
-          <View style={styles.receiptItemRow}>
-            <Text style={styles.receiptItemName}>{MOCK_RECEIPT.items[1].name}</Text>
-            <Text style={styles.receiptItemQty}>{MOCK_RECEIPT.items[1].qty} ×</Text>
-            <Text style={styles.receiptItemPrice}>{formatRupiah(MOCK_RECEIPT.items[1].price)}</Text>
-          </View>
-          <View style={styles.receiptItemRow}>
-            <Text style={styles.receiptItemName}>{MOCK_RECEIPT.items[2].name}</Text>
-            <Text style={styles.receiptItemQty}>{MOCK_RECEIPT.items[2].qty} ×</Text>
-            <Text style={styles.receiptItemPrice}>{formatRupiah(MOCK_RECEIPT.items[2].price)}</Text>
-          </View>
-
-          <View style={styles.receiptDivider} />
-
-          <View style={styles.receiptTotalRow}>
-            <Text style={styles.receiptTotalLabel}>Subtotal</Text>
-            <Text style={styles.receiptTotalValue}>{formatRupiah(MOCK_RECEIPT.subtotal)}</Text>
-          </View>
-          <View style={styles.receiptTotalRow}>
-            <Text style={styles.receiptTotalLabel}>Pajak</Text>
-            <Text style={styles.receiptTotalValue}>{formatRupiah(MOCK_RECEIPT.tax)}</Text>
-          </View>
-          <View style={styles.receiptDivider} />
-          <View style={styles.receiptTotalRow}>
-            <Text style={[styles.receiptTotalLabel, styles.receiptTotalLabelBold]}>Total</Text>
-            <Text style={[styles.receiptTotalValue, styles.receiptTotalValueBold]}>
-              {formatRupiah(MOCK_RECEIPT.total)}
-            </Text>
-          </View>
-
-          <View style={styles.receiptBottom}>
-            <Text style={styles.receiptNote}>{MOCK_RECEIPT.note}</Text>
-            <Text style={styles.receiptSignature}>Terima kasih sudah berbelanja!</Text>
-          </View>
-        </Card>
-
-        <View style={styles.buttonRow}>
-          <BaseButton
-            label="Cetak Struk"
-            onPress={() => Alert.alert('Cetak', 'Fitur cetak akan dihubungkan ke printer')}
-            fullWidth
-            size="lg"
-            style={styles.actionButton}
+        ) : !targetOrderId ? (
+          <EmptyState
+            title="Pilih transaksi terlebih dahulu"
+            subtitle="Buka struk dari Riwayat Pesanan atau Detail Transaksi agar sesuai dengan pesanan yang dipilih."
+            action={(
+              <BaseButton
+                label="Buka Riwayat Pesanan"
+                onPress={() => router.push('/crew/orders')}
+                variant="primary"
+                size="md"
+              />
+            )}
           />
-          <BaseButton
-            label="Bagikan Struk"
-            onPress={() => Alert.alert('Bagikan', 'Fitur bagikan akan mengirim struk melalui WhatsApp/explorer')}
-            fullWidth
-            size="lg"
-            style={styles.actionButton}
+        ) : !order ? (
+          <EmptyState
+            title="Struk tidak tersedia"
+            subtitle="Data transaksi yang dipilih tidak dapat dimuat."
+            action={(
+              <BaseButton
+                label="Coba Lagi"
+                onPress={loadOrder}
+                variant="outline"
+                size="md"
+              />
+            )}
           />
-        </View>
+        ) : (
+          <>
+            <Card style={styles.receiptCard}>
+              <View style={styles.receiptTop}>
+                <Text style={styles.receiptTitle}>Seroo</Text>
+                <Text style={styles.receiptOutlet}>{outletName}</Text>
+                <Text style={styles.receiptDate}>
+                  {createdAt ? createdAt.toLocaleString('id-ID') : '—'}
+                </Text>
+                <Text style={styles.receiptCashier}>Cashier: {cashier}</Text>
+              </View>
 
-        <Notice
-          message="Pratinjau ini untuk verifikasi layout cetak. Struk asli akan di-generate dari data transaksi aktual saat proses printing."
-          type="info"
-        />
-      </ScrollView>
+              {items.map((item, idx) => (
+                <View key={item.id || idx} style={styles.receiptItemRow}>
+                  <Text style={styles.receiptItemName}>
+                    {item.productName}
+                    {item.variantName ? ` · ${item.variantName}` : ''}
+                  </Text>
+                  <Text style={styles.receiptItemQty}>{item.quantity} ×</Text>
+                  <Text style={styles.receiptItemPrice}>
+                    {formatRupiah(item.subtotal ?? Number(item.unitPrice || 0) * item.quantity)}
+                  </Text>
+                </View>
+              ))}
+
+              <View style={styles.receiptDivider} />
+
+              <View style={styles.receiptTotalRow}>
+                <Text style={styles.receiptTotalLabel}>Subtotal</Text>
+                <Text style={styles.receiptTotalValue}>{formatRupiah(subtotal)}</Text>
+              </View>
+              <View style={styles.receiptDivider} />
+              <View style={styles.receiptTotalRow}>
+                <Text style={[styles.receiptTotalLabel, styles.receiptTotalLabelBold]}>Total</Text>
+                <Text style={[styles.receiptTotalValue, styles.receiptTotalValueBold]}>
+                  {formatRupiah(total)}
+                </Text>
+              </View>
+
+              <View style={styles.receiptBottom}>
+                <Text style={styles.receiptNote}>
+                  Pembayaran: {order.paymentMethod} · {order.paymentStatus}
+                </Text>
+                <Text style={styles.receiptSignature}>Terima kasih sudah berbelanja!</Text>
+              </View>
+            </Card>
+
+            <View style={styles.buttonRow}>
+              <BaseButton
+                label="Cetak Struk"
+                onPress={handlePrint}
+                loading={printing}
+                disabled={printing}
+                fullWidth
+                size="lg"
+                style={styles.actionButton}
+              />
+              <BaseButton
+                label="Bagikan Struk"
+                onPress={handleShare}
+                fullWidth
+                size="lg"
+                style={styles.actionButton}
+              />
+            </View>
+
+            <Notice
+              message={`Struk ini menampilkan data transaksi #${receipt.orderNumber} sesuai pilihan Anda.`}
+              type="info"
+            />
+          </>
+        )}
+      </View>
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg },
-  scrollContent: { paddingBottom: spacing.lg },
+  scrollContent: { paddingBottom: spacing.lg, gap: spacing.md },
+  loading: { paddingVertical: spacing.xxl, alignItems: 'center', gap: spacing.sm },
+  text: {
+    ...typography.fontFamily.regular,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textSecondary,
+  },
   receiptCard: {
     padding: spacing.md,
     gap: spacing.sm,

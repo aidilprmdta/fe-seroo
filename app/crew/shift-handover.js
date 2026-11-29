@@ -31,6 +31,10 @@ export default function CrewShiftHandoverScreen() {
 
   const handleSubmit = async () => {
     setError(null);
+    if (!outletId) {
+      setError('Outlet aktif tidak ditemukan pada sesi pengguna.');
+      return;
+    }
     if (!summary.trim()) {
       setError('Ringkasan shift wajib diisi.');
       return;

@@ -12,10 +12,8 @@ import Input from '../../src/components/Input';
 import BaseButton from '../../src/components/BaseButton';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
-import ScreenFrame from '../../src/components/ScreenFrame';
-import FadeIn from '../../src/components/FadeIn';
+import AppShell from '../../src/components/AppShell';
 import Notice from '../../src/components/Notice';
-import ConfirmDialog from '../../src/components/ConfirmDialog';
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -39,18 +37,24 @@ function statusVariant(order) {
 export default function CrewOrdersScreen() {
   const { selection, apiRequest } = useAuth();
   const router = useRouter();
-  const outletId = selection.activeOutletId;
+  const outletId = selection?.activeOutletId;
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const getApi = useCallback(() => {
     return createOrdersApi({ request: createApiRequestWrapper(apiRequest) });
   }, [apiRequest]);
 
   const loadOrders = useCallback(async () => {
+    if (!outletId) {
+      setOrders([]);
+      setError('Outlet aktif tidak ditemukan pada sesi pengguna.');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const data = await getApi().listOrders(outletId, { page: 1, pageSize: 20 });
       setOrders(data?.data?.orders || []);
@@ -64,11 +68,27 @@ export default function CrewOrdersScreen() {
   }, [outletId, getApi]);
 
   useEffect(() => {
-    loadOrders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadOrders();
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadOrders]);
 
   const handleVerify = useCallback(() => {
     router.push('/crew/qris-verify');
+  }, [router]);
+
+  const openDetail = useCallback((order) => {
+    router.push({ pathname: '/crew/transaction-detail', params: { id: order.id } });
+  }, [router]);
+
+  const openReceipt = useCallback((order) => {
+    router.push({ pathname: '/crew/receipt-preview', params: { orderId: order.id } });
   }, [router]);
 
   const openCancel = useCallback((order) => {
@@ -76,13 +96,18 @@ export default function CrewOrdersScreen() {
   }, [router]);
 
   return (
-    <ScreenFrame animated={false}>
-      <FadeIn style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
-      >
-        {error && !cancelTarget && <Notice message={error} type="error" />}
+    <AppShell
+      navRole="crew"
+      active="pesanan"
+      title="Pesanan Saya"
+      subtitle="Riwayat pesanan yang tercatat di outlet aktif."
+      roleLabel="CREW · OUTLET"
+      outletLabel={outletId || 'Outlet'}
+      scopeLabel={outletId || 'Outlet'}
+      contentStyle={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
+    >
+        {error && <Notice message={error} type="error" />}
 
         {loading ? (
           <View style={styles.loading}>
@@ -106,24 +131,30 @@ export default function CrewOrdersScreen() {
                 {order.items?.length || 0} item · Rp {formatRupiah(order.total || 0)} · {order.paymentMethod}
               </Text>
 
-              {order.status !== 'CANCELLED' && (
-                <View style={styles.rowActions}>
-                  {order.paymentStatus === 'PENDING_RECONCILIATION' && (
-                    <TouchableOpacity style={styles.action} onPress={() => handleVerify(order)}>
-                      <Text style={styles.actionText}>Verifikasi QRIS</Text>
+              <View style={styles.rowActions}>
+                <TouchableOpacity style={styles.action} onPress={() => openDetail(order)}>
+                  <Text style={styles.actionText}>Detail</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.action} onPress={() => openReceipt(order)}>
+                  <Text style={styles.actionText}>Struk</Text>
+                </TouchableOpacity>
+                {order.status !== 'CANCELLED' && (
+                  <>
+                    {order.paymentStatus === 'PENDING_RECONCILIATION' && (
+                      <TouchableOpacity style={styles.action} onPress={() => handleVerify(order)}>
+                        <Text style={styles.actionText}>Verifikasi QRIS</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity style={[styles.action, styles.actionDanger]} onPress={() => openCancel(order)}>
+                      <Text style={[styles.actionText, styles.actionDangerText]}>Batalkan</Text>
                     </TouchableOpacity>
-                  )}
-                  <TouchableOpacity style={[styles.action, styles.actionDanger]} onPress={() => openCancel(order)}>
-                    <Text style={[styles.actionText, styles.actionDangerText]}>Batalkan</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+                  </>
+                )}
+              </View>
             </Card>
           ))
         )}
-      </ScrollView>
-      </FadeIn>
-    </ScreenFrame>
+    </AppShell>
   );
 }
 

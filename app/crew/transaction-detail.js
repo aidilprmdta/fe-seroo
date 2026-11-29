@@ -1,11 +1,12 @@
 // CrewTransactionDetailScreen — Detail transaksi & pembayaran (terpisah)
 // Figma: 12 · Detail transaksi & pembayaran · Tablet · Prototype
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
-import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
+import { createApiRequestWrapper } from '../../src/api/api';
+import { extractOrderFromResponse } from '../../src/pos/receiptState';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
@@ -23,12 +24,12 @@ function formatRupiah(value) {
 
 export default function CrewTransactionDetailScreen() {
   const { id: orderId } = useLocalSearchParams();
+  const router = useRouter();
   const { selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [cancelItemTarget, setCancelItemTarget] = useState(null);
   const [cancelItemReason, setCancelItemReason] = useState('');
@@ -38,24 +39,40 @@ export default function CrewTransactionDetailScreen() {
 
   const getApi = useCallback(() => {
     return createOrdersApi({ request: createApiRequestWrapper(apiRequest) });
-  }, []);
+  }, [apiRequest]);
 
   const loadOrder = useCallback(async () => {
-    if (!orderId) return;
+    if (!outletId || !orderId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const data = await getApi().getOrder(outletId, orderId);
-      setOrder(data?.data?.order || data);
+      const fetchedOrder = extractOrderFromResponse(data);
+      if (!fetchedOrder) {
+        throw new Error('Detail transaksi tidak ditemukan.');
+      }
+      setOrder(fetchedOrder);
       setError(null);
     } catch (err) {
+      setOrder(null);
       setError(err?.message || 'Detail pesanan gagal dimuat.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, [orderId, outletId, getApi]);
 
   useEffect(() => {
-    loadOrder();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadOrder();
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadOrder]);
 
   const handleCancelItem = useCallback(async () => {
@@ -179,11 +196,13 @@ export default function CrewTransactionDetailScreen() {
           <Text style={styles.sectionTitle}>Item pesanan</Text>
           {order.items.map((item, idx) => (
             <View key={item.id || idx} style={styles.itemRow}>
-              <Text style={styles.itemName}>{item.productName}</Text>
-              <Text style={styles.itemMeta}>
-                x {item.quantity} · {item.variantName || '—'}
-                {item.cancelledAt ? ' · DIBATALKAN' : ''}
-              </Text>
+              <View style={styles.itemInfo}>
+                <Text style={styles.itemName}>{item.productName}</Text>
+                <Text style={styles.itemMeta}>
+                  x {item.quantity} · {item.variantName || '—'}
+                  {item.cancelledAt ? ' · DIBATALKAN' : ''}
+                </Text>
+              </View>
               <Text style={styles.itemPrice}>Rp {formatRupiah(item.unitPrice || 0)}</Text>
               {canCancelItems && !item.cancelledAt && (
                 <TouchableOpacity
@@ -243,9 +262,20 @@ export default function CrewTransactionDetailScreen() {
 
       <Card style={styles.actionsCard}>
         <View style={styles.row}>
+          {order?.id && (
+            <BaseButton
+              label="Lihat Struk"
+              onPress={() =>
+                router.push({ pathname: '/crew/receipt-preview', params: { orderId: order.id } })
+              }
+              fullWidth
+              size="lg"
+            />
+          )}
           <BaseButton
             label="Kembali ke riwayat"
-            onPress={() => {}}
+            variant="secondary"
+            onPress={() => router.push('/crew/orders')}
             fullWidth
             size="lg"
           />
@@ -308,17 +338,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
     padding: spacing.sm,
     borderWidth: 1,
     borderColor: colors.light.border,
     borderRadius: radii.md,
     backgroundColor: colors.light.surface,
   },
+  itemInfo: {
+    flex: 1,
+    gap: 2,
+  },
   itemName: {
     ...typography.fontFamily.medium,
     fontSize: typography.sizes.sm,
     color: colors.light.textPrimary,
-    flex: 1,
   },
   itemMeta: {
     ...typography.fontFamily.regular,
@@ -356,5 +390,8 @@ const styles = StyleSheet.create({
   },
   actionsCard: {
     gap: spacing.sm,
+  },
+  row: {
+    gap: spacing.md,
   },
 });

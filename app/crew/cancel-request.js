@@ -1,12 +1,13 @@
 // CrewCancelRequestScreen — Ajukan pembatalan pesanan (terpisah dari riwayat)
 // Figma: 13 · Ajukan pembatalan · Tablet · Prototype
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import Icon from '../../src/components/Icon';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
-import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
+import { createApiRequestWrapper } from '../../src/api/api';
+import { extractOrderFromResponse } from '../../src/pos/receiptState';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
@@ -24,6 +25,7 @@ function formatRupiah(value) {
 
 export default function CrewCancelRequestScreen() {
   const { id: orderId } = useLocalSearchParams();
+  const router = useRouter();
   const { selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
 
@@ -32,16 +34,21 @@ export default function CrewCancelRequestScreen() {
   const [recordWaste, setRecordWaste] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [cancelledOrder, setCancelledOrder] = useState(null);
 
   const getApi = useCallback(() => {
     return createOrdersApi({ request: createApiRequestWrapper(apiRequest) });
-  }, []);
+  }, [apiRequest]);
 
   const loadOrder = useCallback(async () => {
-    if (!orderId) return;
+    if (!outletId || !orderId) return;
     try {
       const data = await getApi().getOrder(outletId, orderId);
-      setOrder(data?.data?.order || data);
+      const fetchedOrder = extractOrderFromResponse(data);
+      if (!fetchedOrder) {
+        throw new Error('Pesanan tidak ditemukan.');
+      }
+      setOrder(fetchedOrder);
       setError(null);
     } catch (err) {
       setError(err?.message || 'Pesanan tidak ditemukan.');
@@ -49,37 +56,139 @@ export default function CrewCancelRequestScreen() {
   }, [orderId, outletId, getApi]);
 
   useEffect(() => {
-    if (orderId) loadOrder();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active && orderId) {
+        loadOrder();
+      }
+    });
+    if (cancelledOrder || order?.status === 'CANCELLED') {
+    const activeCancelled = cancelledOrder || order;
+    return (
+      <AppShell
+        navRole="crew"
+        active="cancel-request"
+        title="Status Pembatalan"
+        subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
+        roleLabel="CREW · OUTLET"
+        outletLabel={outletId || 'Outlet'}
+        scopeLabel={outletId || 'Outlet'}
+        contentStyle={styles.container}
+      >
+        <Card style={styles.formCard}>
+          <View style={styles.row}>
+            <Text style={styles.label}>Status Konfirmasi</Text>
+            <Badge label="DIBATALKAN" variant="danger" />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Order #</Text>
+            <Text style={styles.value}>{activeCancelled?.orderNumber || orderId}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Total</Text>
+            <Text style={styles.value}>Rp {formatRupiah(activeCancelled?.total || 0)}</Text>
+          </View>
+          <Notice
+            message="Pembatalan pesanan sudah dikonfirmasi dan tercatat di sistem."
+            type="success"
+          />
+          <BaseButton
+            label="Kembali ke Riwayat Pesanan"
+            onPress={() => router.replace('/crew/orders')}
+            fullWidth
+            size="lg"
+          />
+        </Card>
+      </AppShell>
+    );
+  }
+
+  return () => {
+      active = false;
+    };
   }, [orderId, loadOrder]);
 
-  const handleCancel = useCallback(async () => {
-    setError(null);
-    if (!reason.trim() || reason.trim().length < 5) {
-      setError('Alasan pembatalan minimal 5 karakter.');
-      return;
-    }
+  const submitCancel = useCallback(async () => {
     setSubmitting(true);
     try {
-      await getApi().cancelOrder(outletId, orderId, {
+      const res = await getApi().cancelOrder(outletId, orderId, {
         reason: reason.trim(),
         recordWaste,
       });
-      Alert.alert('Berhasil', 'Pesanan dibatalkan.');
-      // Navigasi kembali ke riwayat (dijalankan oleh parent navigation)
-      if (Platform && Platform.OS === 'web') {
-        window.history.back();
-      } else {
-        // Di React Native, parent akan handle back
-      }
+      const updated = extractOrderFromResponse(res) || { ...order, status: 'CANCELLED' };
+      setCancelledOrder(updated);
+      setOrder(updated);
+      setError(null);
     } catch (err) {
       setError(err?.message || 'Pembatalan gagal.');
     } finally {
       setSubmitting(false);
     }
-  }, [orderId, outletId, reason, recordWaste, getApi]);
+  }, [orderId, outletId, reason, recordWaste, getApi, order]);
+
+  const handleCancel = useCallback(() => {
+    setError(null);
+    if (!outletId) {
+      setError('Outlet aktif tidak ditemukan.');
+      return;
+    }
+    if (!reason.trim() || reason.trim().length < 5) {
+      setError('Alasan pembatalan minimal 5 karakter.');
+      return;
+    }
+    Alert.alert(
+      'Konfirmasi Pembatalan',
+      `Batalkan Order #${order?.orderNumber || orderId}? Tindakan ini akan dicatat di riwayat.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Ya, Batalkan', style: 'destructive', onPress: submitCancel },
+      ],
+    );
+  }, [outletId, reason, order?.orderNumber, orderId, submitCancel]);
 
   if (!order) {
+    if (cancelledOrder || order?.status === 'CANCELLED') {
+    const activeCancelled = cancelledOrder || order;
     return (
+      <AppShell
+        navRole="crew"
+        active="cancel-request"
+        title="Status Pembatalan"
+        subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
+        roleLabel="CREW · OUTLET"
+        outletLabel={outletId || 'Outlet'}
+        scopeLabel={outletId || 'Outlet'}
+        contentStyle={styles.container}
+      >
+        <Card style={styles.formCard}>
+          <View style={styles.row}>
+            <Text style={styles.label}>Status Konfirmasi</Text>
+            <Badge label="DIBATALKAN" variant="danger" />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Order #</Text>
+            <Text style={styles.value}>{activeCancelled?.orderNumber || orderId}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Total</Text>
+            <Text style={styles.value}>Rp {formatRupiah(activeCancelled?.total || 0)}</Text>
+          </View>
+          <Notice
+            message="Pembatalan pesanan sudah dikonfirmasi dan tercatat di sistem."
+            type="success"
+          />
+          <BaseButton
+            label="Kembali ke Riwayat Pesanan"
+            onPress={() => router.replace('/crew/orders')}
+            fullWidth
+            size="lg"
+          />
+        </Card>
+      </AppShell>
+    );
+  }
+
+  return (
       <AppShell
         navRole="crew"
         active="cancel-request"
@@ -91,6 +200,47 @@ export default function CrewCancelRequestScreen() {
         contentStyle={styles.container}
       >
         <Notice message="Pilih pesanan dari daftar untuk ajukan pembatalan." type="info" />
+      </AppShell>
+    );
+  }
+
+  if (cancelledOrder || order?.status === 'CANCELLED') {
+    const activeCancelled = cancelledOrder || order;
+    return (
+      <AppShell
+        navRole="crew"
+        active="cancel-request"
+        title="Status Pembatalan"
+        subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
+        roleLabel="CREW · OUTLET"
+        outletLabel={outletId || 'Outlet'}
+        scopeLabel={outletId || 'Outlet'}
+        contentStyle={styles.container}
+      >
+        <Card style={styles.formCard}>
+          <View style={styles.row}>
+            <Text style={styles.label}>Status Konfirmasi</Text>
+            <Badge label="DIBATALKAN" variant="danger" />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Order #</Text>
+            <Text style={styles.value}>{activeCancelled?.orderNumber || orderId}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Total</Text>
+            <Text style={styles.value}>Rp {formatRupiah(activeCancelled?.total || 0)}</Text>
+          </View>
+          <Notice
+            message="Pembatalan pesanan sudah dikonfirmasi dan tercatat di sistem."
+            type="success"
+          />
+          <BaseButton
+            label="Kembali ke Riwayat Pesanan"
+            onPress={() => router.replace('/crew/orders')}
+            fullWidth
+            size="lg"
+          />
+        </Card>
       </AppShell>
     );
   }

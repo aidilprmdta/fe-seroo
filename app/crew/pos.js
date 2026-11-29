@@ -2,6 +2,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert, AppState, Image } from 'react-native';
 import Icon from '../../src/components/Icon';
+import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -21,6 +22,7 @@ import { posOutbox } from '../../src/pos/nativeOutbox';
 import { createPosSyncService } from '../../src/pos/syncService';
 import { migrateJsonQueueToSqlite } from '../../src/pos/migration';
 import { createNetworkMonitor } from '../../src/pos/networkMonitor';
+import { parseCatalogResponse } from '../../src/pos/catalogState';
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -46,8 +48,11 @@ function cartKey(variantId, addOns) {
 
 export default function CrewPOSScreen() {
   const { user, selection, apiRequest } = useAuth();
+  const router = useRouter();
   const ownerUserId = user?.id;
   const outletId = selection?.activeOutletId;
+  const activeOutletName =
+    user?.memberships?.find((m) => m.outletId === outletId)?.outletName || outletId || 'Outlet';
   const [view, setView] = useState('catalog');
   const [online, setOnline] = useState(true);
 
@@ -58,8 +63,9 @@ export default function CrewPOSScreen() {
       .catch(() => { if (alive) setOnline(false); });
     return () => { alive = false; };
   }, []);
-  const [catalog, setCatalog] = useState(null);
+  const [catalogData, setCatalogData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(null);
   const [cart, setCart] = useState([]);
   const [selectedAddOns, setSelectedAddOns] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState('CASH');
@@ -74,22 +80,57 @@ export default function CrewPOSScreen() {
   const [reviewItems, setReviewItems] = useState([]);
   const [selectedReviewOrder, setSelectedReviewOrder] = useState(null);
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async ({ isRefresh = false } = {}) => {
+    if (!outletId) {
+      setCatalogData(null);
+      setCatalogError('Outlet aktif tidak ditemukan pada sesi pengguna.');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
+    setCatalogError(null);
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
     try {
       const catalogApi = createCatalogApi({ request: createApiRequestWrapper(apiRequest) });
-      const data = await catalogApi.getCatalog(outletId);
-      setCatalog(data);
+      const response = await catalogApi.getCatalog(outletId);
+      const parsed = parseCatalogResponse(response, outletId);
+      setCatalogData(parsed);
     } catch (err) {
-      setOrderError(err?.message || 'Katalog gagal dimuat.');
+      setCatalogData(null);
+      setCatalogError(err?.message || 'Katalog gagal dimuat.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [outletId]);
+  }, [outletId, apiRequest]);
+
+  const handleRetryCatalog = useCallback(() => {
+    loadCatalog({ isRefresh: false });
+  }, [loadCatalog]);
+
+  const handleRefreshCatalog = useCallback(() => {
+    loadCatalog({ isRefresh: true });
+  }, [loadCatalog]);
 
   useEffect(() => {
-    loadCatalog();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadCatalog({ isRefresh: false });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadCatalog]);
+
+  const activeCatalog = catalogData?.outletId === outletId ? catalogData : null;
 
   const isOnline = useCallback(async () => {
     try {
@@ -208,6 +249,9 @@ export default function CrewPOSScreen() {
   }, []);
 
   const addToCart = useCallback((product, variant) => {
+    if (product?.isAvailable === false || variant?.isActive === false) {
+      return;
+    }
     const addOns = selectedAddOns;
     const key = cartKey(variant.id, addOns);
     setCart((prev) => {
@@ -283,7 +327,7 @@ export default function CrewPOSScreen() {
         setOrderError(`Pembayaran kurang Rp ${formatRupiah(total - paid)}.`);
         return;
       }
-      payments = [{ paymentMethod: 'CASH', amount: money(paid) }];
+      payments = [{ paymentMethod: 'CASH', amount: money(total) }];
     }
 
     const orderData = {
@@ -352,15 +396,22 @@ export default function CrewPOSScreen() {
       if (!response?.success || !order) {
         throw new Error('Respons order tidak sesuai kontrak.');
       }
-      Alert.alert(
-        'Pesanan berhasil dicatat',
-        `Nomor: ${order.orderNumber}\nTotal: Rp ${formatRupiah(order.total)}` +
-          (response?.data?.change ? `\nKembalian: Rp ${formatRupiah(response.data.change)}` : ''),
-      );
+      const statusLabel = order.paymentStatus === 'LUNAS' ? 'SELESAI · LUNAS' : 'TERCATAT · MENUNGGU VERIFIKASI QRIS';
       setCart([]);
       setSelectedAddOns([]);
       setPaidAmount('');
-      loadCatalog();
+      setView('catalog');
+      Alert.alert(
+        `Pembayaran Selesai (${statusLabel})`,
+        `Nomor: ${order.orderNumber}\nTotal: Rp ${formatRupiah(order.total)}` +
+          (response?.data?.change ? `\nKembalian: Rp ${formatRupiah(response.data.change)}` : ''),
+        [
+          {
+            text: 'Lihat Riwayat Pesanan',
+            onPress: () => router.replace('/crew/orders'),
+          },
+        ],
+      );
     } catch (err) {
       if (
         err?.code === 'NETWORK_ERROR' ||
@@ -400,7 +451,7 @@ export default function CrewPOSScreen() {
     }
   }, [cart, paymentMethod, paid, total, outletId, ownerUserId, loadCatalog, isOnline, refreshQueueSummary]);
 
-  if (loading) {
+  if (loading && !activeCatalog) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.light.primary} />
@@ -418,18 +469,12 @@ export default function CrewPOSScreen() {
         ? 'Semua item harus siap sebelum dibayar dan diserahkan.'
         : 'Seluruh menu Seroo · pilih produk untuk mengatur ukuran dan topping.'}
       roleLabel="CREW · OUTLET"
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={activeOutletName}
+      scopeLabel={activeOutletName}
       contentStyle={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefreshCatalog} />}
     >
-    <ScrollView
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadCatalog} />}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Katalog menu</Text>
-        <Text style={styles.subtitle}>Outlet: {outletId}</Text>
-      </View>
-
+      <View>
         {!online && (
           <OfflineBanner detail="Aplikasi berjalan offline. Pesanan tunai disimpan di SQLite lokal dan dikirim saat online kembali." />
         )}
@@ -639,39 +684,66 @@ export default function CrewPOSScreen() {
         />
       )}
 
-      <View style={styles.productGrid}>
-      {catalog?.data?.products?.map((product) => (
-        <Card key={product.id} style={styles.productCard}>
-          {product.imageUrl ? (
-            <Image
-              source={{ uri: product.imageUrl }}
-              style={styles.posProductImage}
-              resizeMode="cover"
+      {catalogError ? (
+        <View style={styles.catalogStateBox}>
+          <Notice message={catalogError} type="error" />
+          <BaseButton
+            label="Coba Lagi"
+            onPress={handleRetryCatalog}
+            variant="primary"
+            size="md"
+          />
+        </View>
+      ) : (activeCatalog?.products?.length ?? 0) === 0 ? (
+        <EmptyState
+          icon={<Icon name="cafe-outline" size={40} />}
+          title="Katalog belum tersedia"
+          subtitle="Belum ada produk yang tersedia untuk outlet ini."
+          action={(
+            <BaseButton
+              label="Muat Ulang"
+              onPress={handleRetryCatalog}
+              variant="outline"
+              size="md"
             />
-          ) : null}
-          <Text style={styles.productTitle}>{product.name}</Text>
-          {product.variants?.map((variant) => (
-            <TouchableOpacity
-              key={variant.id}
-              style={styles.variantRow}
-              onPress={() => addToCart(product, variant)}
-            >
-              <Text style={styles.variantName}>{variant.name}</Text>
-              <Text style={styles.variantPrice}>Rp {formatRupiah(variant.price)}</Text>
-              <Text style={styles.pilihBadge}>PILIH</Text>
-            </TouchableOpacity>
+          )}
+        />
+      ) : (
+        <View style={styles.productGrid}>
+          {activeCatalog.products.map((product) => (
+            <Card key={product.id} style={styles.productCard}>
+              {product.imageUrl ? (
+                <Image
+                  source={{ uri: product.imageUrl }}
+                  style={styles.posProductImage}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <Text style={styles.productTitle}>{product.name}</Text>
+              {product.variants?.map((variant) => (
+                <TouchableOpacity
+                  key={variant.id}
+                  style={styles.variantRow}
+                  disabled={product.isAvailable === false || variant.isActive === false}
+                  onPress={() => addToCart(product, variant)}
+                >
+                  <Text style={styles.variantName}>{variant.name}</Text>
+                  <Text style={styles.variantPrice}>Rp {formatRupiah(variant.price)}</Text>
+                  <Text style={styles.pilihBadge}>PILIH</Text>
+                </TouchableOpacity>
+              ))}
+            </Card>
           ))}
-        </Card>
-      ))}
-      </View>
+        </View>
+      )}
 
-      {catalog?.data?.addOns?.length > 0 && (
+      {!catalogError && activeCatalog?.addOns?.length > 0 && (
         <Card style={styles.addOnsCard}>
           <Text style={styles.addOnsTitle}>Topping / Add-On</Text>
           <Text style={styles.addOnsHint}>
             Pilih topping, lalu ketuk varian minuman untuk menambah pesanan.
           </Text>
-          {catalog.data.addOns.map((a) => {
+          {activeCatalog.addOns.map((a) => {
             const selected = selectedAddOns.some((s) => s.id === a.id);
             return (
               <TouchableOpacity
@@ -720,8 +792,8 @@ export default function CrewPOSScreen() {
       )}
       </>
       )}
+      </View>
 
-    </ScrollView>
 
       {/* Modal Detail Pesanan Needs Review */}
       <Modal
@@ -921,6 +993,7 @@ const styles = StyleSheet.create({
   paymentSummaryLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textSecondary },
   paymentSummaryValue: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textPrimary },
   emptyIcon: { fontSize: 40 },
+  catalogStateBox: { gap: spacing.sm, alignItems: 'center', paddingVertical: spacing.md },
   syncButton: {
     padding: spacing.md,
     borderRadius: radii.md,

@@ -459,7 +459,7 @@ Aturan Utama:
 
 Base paths:
 - `GET /api/v1/admin/catalog/products`: Daftar seluruh produk, varian, dan add-on.
-- `POST /api/v1/admin/catalog/products`: Tambah produk baru beserta varian ukuran dan harga awal.
+- `POST /api/v1/admin/catalog/products`: Tambah produk baru beserta varian ukuran dan harga awal. Backend juga membuat baris `OutletProductAvailability` (tersedia) untuk setiap outlet aktif, karena POS Crew hanya menampilkan produk yang punya baris ketersediaan di outlet tersebut.
 - `PATCH /api/v1/admin/catalog/products/:id`: Ubah data produk (nama, deskripsi, kategori, status aktif).
 - `PATCH /api/v1/admin/catalog/variants/:id`: Ubah harga resmi varian produk untuk seluruh outlet.
 - `POST /api/v1/admin/catalog/add-ons`: Tambah topping / add-on baru.

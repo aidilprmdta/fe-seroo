@@ -4,7 +4,6 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, useWindowD
 import { useRouter } from 'expo-router';
 import ScreenFrame from './ScreenFrame';
 import FadeIn from './FadeIn';
-import AccountActions from './AccountActions';
 import Icon from './Icon';
 import { useAuth } from '../auth/AuthContext';
 import { createApiRequestWrapper } from '../api/api';
@@ -16,8 +15,6 @@ export const NAV = {
     phone: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
       { key: 'menu', label: 'Kasir', icon: 'grid-outline', route: '/crew/pos' },
-      { key: 'shopee', label: 'Shopee', icon: 'cart-outline', route: '/crew/shopee-food' },
-      { key: 'recept', label: 'Struk', icon: 'receipt-outline', route: '/crew/receipt-preview' },
       { key: 'qris', label: 'Verif QRIS', icon: 'checkmark-circle-outline', route: '/crew/qris-verify' },
       { key: 'pesanan', label: 'Pesanan Saya', icon: 'list-outline', route: '/crew/orders' },
       { key: 'stok', label: 'Stok', icon: 'cube-outline', route: '/stock-requests' },
@@ -26,7 +23,6 @@ export const NAV = {
     tablet: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
       { key: 'menu', label: 'Kasir', icon: 'grid-outline', route: '/crew/pos' },
-      { key: 'shopee', label: 'ShopeeFood', icon: 'cart-outline', route: '/crew/shopee-food' },
       { key: 'pesanan', label: 'Pesanan Saya', icon: 'list-outline', route: '/crew/orders' },
       { key: 'stok', label: 'Status Stok', icon: 'cube-outline', route: '/inventory' },
       { key: 'waste', label: 'Waste & Kehilangan', icon: 'alert-circle-outline', route: '/waste' },
@@ -140,7 +136,15 @@ export default function AppShell({
   }, [outletId, apiRequest]);
 
   useEffect(() => {
-    loadUnread();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadUnread();
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadUnread]);
 
   const renderBell = () => (
@@ -240,10 +244,20 @@ export default function AppShell({
               <Text style={styles.breadcrumb}>
                 {(roleLabel || 'Seroo').toLowerCase()}  /  {title || 'Beranda'}
               </Text>
-              <View style={styles.outletBadge}>
-                <Text style={styles.outletBadgeText}>{outletLabel}</Text>
+              <View style={styles.phoneHeaderActions}>
+                <View style={styles.outletBadge}>
+                  <Text style={styles.outletBadgeText}>{outletLabel}</Text>
+                </View>
+                {renderBell()}
+                <TouchableOpacity
+                  style={styles.phoneAvatar}
+                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                  onPress={() => router.push('/profile')}
+                  accessibilityLabel="Buka profil"
+                >
+                  <Text style={styles.phoneAvatarText}>{roleInitials}</Text>
+                </TouchableOpacity>
               </View>
-              {renderBell()}
             </View>
 
             <ScrollView
@@ -256,7 +270,6 @@ export default function AppShell({
               {subtitle ? <Text style={styles.tabletSubtitle}>{subtitle}</Text> : null}
               {children}
               <View style={{ height: spacing.xl }} />
-              <AccountActions />
             </ScrollView>
           </FadeIn>
         </View>
@@ -299,7 +312,6 @@ export default function AppShell({
 
             {children}
             <View style={{ height: spacing.lg }} />
-            <AccountActions />
           </ScrollView>
 
           <View style={styles.bottomNav}>{items.map((item) => renderNavItem(item))}</View>

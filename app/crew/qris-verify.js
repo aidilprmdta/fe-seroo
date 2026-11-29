@@ -1,7 +1,16 @@
 // CrewQrisVerifyScreen — Verifikasi pembayaran QRIS (terpisah dari riwayat)
 // Figma: 11 · Status verifikasi QRIS · Tablet · Prototype
-import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useCallback, useEffect } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
@@ -15,6 +24,7 @@ import EmptyState from '../../src/components/EmptyState';
 import ScreenFrame from '../../src/components/ScreenFrame';
 import AppShell from '../../src/components/AppShell';
 import Notice from '../../src/components/Notice';
+import Modal from '../../src/components/Modal';
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -37,6 +47,13 @@ export default function CrewQrisVerifyScreen() {
   }, [apiRequest]);
 
   const loadOrders = useCallback(async () => {
+    if (!outletId) {
+      setOrders([]);
+      setError('Outlet aktif tidak ditemukan pada sesi pengguna.');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const data = await getApi().listOrders(outletId, { page: 1, pageSize: 20 });
       setOrders(data?.data?.orders || []);
@@ -50,7 +67,15 @@ export default function CrewQrisVerifyScreen() {
   }, [outletId, getApi]);
 
   useEffect(() => {
-    loadOrders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadOrders();
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadOrders]);
 
   const handleVerify = useCallback((order) => {
@@ -73,10 +98,14 @@ export default function CrewQrisVerifyScreen() {
     }
   }, [verifyTarget, outletId, getApi, loadOrders]);
 
+  const pendingOrders = orders.filter(
+    (order) => order.paymentStatus === 'PENDING_RECONCILIATION',
+  );
+
   return (
     <AppShell
       navRole="crew"
-      active="qris-verify"
+      active="qris"
       title="Verifikasi QRIS"
       subtitle="Tandai pembayaran QRIS yang masih menunggu konfirmasi."
       roleLabel="CREW · OUTLET"
@@ -101,15 +130,14 @@ export default function CrewQrisVerifyScreen() {
             <ActivityIndicator size="large" color={colors.light.primary} />
             <Text style={styles.text}>Memuat pesanan…</Text>
           </View>
-        ) : orders.length === 0 ? (
+        ) : pendingOrders.length === 0 ? (
           <EmptyState
             icon={<Icon name="clipboard-outline" size={40} />}
             title="Belum ada pesanan"
             subtitle="Pesanan yang menunggu verifikasi akan muncul di sini."
           />
         ) : (
-          orders
-            .filter((o) => o.paymentStatus === 'PENDING_RECONCILIATION')
+          pendingOrders
             .map((order) => (
               <Card key={order.id} style={styles.orderCard}>
                 <View style={styles.rowBetween}>
@@ -136,20 +164,44 @@ export default function CrewQrisVerifyScreen() {
                     style={[styles.action, styles.actionPrimary]}
                     onPress={() => handleVerify(order)}
                   >
-                    <Text style={styles.actionText}>Verifikasi QRIS</Text>
+                    <Text style={[styles.actionText, styles.actionPrimaryText]}>Verifikasi QRIS</Text>
                   </TouchableOpacity>
                 </View>
               </Card>
             ))
         )}
 
-        <ConfirmVerifyDialog
+        <Modal
           visible={!!verifyTarget}
           onClose={() => setVerifyTarget(null)}
-          order={verifyTarget}
-          onConfirm={confirmVerify}
-          loading={submitting}
-        />
+          title="Verifikasi QRIS"
+          footer={
+            <View style={styles.modalActions}>
+              <View style={styles.modalActionItem}>
+                <BaseButton
+                  label="Batal"
+                  variant="secondary"
+                  onPress={() => setVerifyTarget(null)}
+                  fullWidth
+                />
+              </View>
+              <View style={styles.modalActionItem}>
+                <BaseButton
+                  label="Verifikasi"
+                  onPress={confirmVerify}
+                  loading={submitting}
+                  disabled={submitting}
+                  fullWidth
+                />
+              </View>
+            </View>
+          }
+        >
+          <Text style={styles.modalBody}>Order #{verifyTarget?.orderNumber}</Text>
+          <Text style={styles.modalSub}>
+            Tandakan pembayaran order ini sebagai lunas? Pembayaran akan masuk ke rekap outlet.
+          </Text>
+        </Modal>
       </ScrollView>
     </AppShell>
   );
@@ -197,7 +249,9 @@ const styles = StyleSheet.create({
   },
   rowActions: { flexDirection: 'row', gap: spacing.sm },
   action: {
+    flex: 1,
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.sm,
     backgroundColor: colors.light.surfaceSecondary,
     alignItems: 'center',
@@ -211,37 +265,26 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textPrimary,
   },
+  actionPrimaryText: {
+    color: colors.light.onPrimary,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modalActionItem: {
+    flex: 1,
+  },
+  modalBody: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.base,
+    color: colors.light.textPrimary,
+  },
+  modalSub: {
+    ...typography.fontFamily.regular,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textSecondary,
+    lineHeight: 18,
+  },
 });
-
-// Dialog verifikasi QRIS (terpisah dari list)
-function ConfirmVerifyDialog({ visible, onClose, order, onConfirm, loading }) {
-  if (!visible || !order) return null;
-  return (
-    <View style={styles.modalOverlay}>
-      <View style={[styles.modalCard, styles.modalCardSm]}>
-        <Text style={styles.modalTitle}>Verifikasi QRIS</Text>
-        <Text style={styles.modalBody}>
-          Order #{order.orderNumber}
-        </Text>
-        <Text style={styles.modalSub}>
-          Tandakan pembayaran order ini sebagai lunas? Pembayaran akan masuk ke rekap outlet.
-        </Text>
-        <View style={styles.modalActions}>
-          <BaseButton
-            label="Batal"
-            onPress={onClose}
-            variant="secondary"
-            fullWidth
-          />
-          <BaseButton
-            label="Verifikasi"
-            onPress={onConfirm}
-            loading={loading}
-            fullWidth
-            variant="primary"
-          />
-        </View>
-      </View>
-    </View>
-  );
-}

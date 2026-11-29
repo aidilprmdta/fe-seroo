@@ -6,7 +6,9 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { ROUTES } from '../src/auth/routePolicy';
 import { createOrdersApi } from '../src/api/orders';
+import { createShiftHandoverApi } from '../src/shift-handover/api';
 import { createApiRequestWrapper } from '../src/api/api';
+import { computeDailyCrewStats } from '../src/pos/dashboardStats';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import AppShell from '../src/components/AppShell';
 
@@ -25,33 +27,86 @@ export default function CrewScreen() {
 
   const ordersApi = useCallback(() => createOrdersApi({ request: createApiRequestWrapper(apiRequest) }), [apiRequest]);
 
-  const [stats, setStats] = useState({ transactionCount: 0, totalSales: '0' });
+  const [stats, setStats] = useState({ transactionCount: 0, totalSales: '0', truncated: false });
   const [loadingStats, setLoadingStats] = useState(true);
+  const [statsError, setStatsError] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [pendingHandovers, setPendingHandovers] = useState(null);
+
+  // Jam berjalan: sumber waktu perangkat, diperbarui tiap 30 detik.
+  useEffect(() => {
+    const ticker = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(ticker);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    const activeOutletId = outlet?.outletId || selection?.activeOutletId;
     async function loadStats() {
+      if (!activeOutletId || !user?.id) {
+        if (!cancelled) {
+          setStatsError(true);
+          setLoadingStats(false);
+        }
+        return;
+      }
       try {
-        const data = await ordersApi().listOrders(outlet?.outletId || selection.activeOutletId, {
-          crewId: user?.id,
-          startDate: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(),
-          endDate: new Date(new Date().setHours(23, 59, 59, 999)).toISOString(),
+        const todayStart = new Date().setHours(0, 0, 0, 0);
+        const result = await computeDailyCrewStats({
+          listOrders: (targetOutletId, params) => ordersApi().listOrders(targetOutletId, params),
+          outletId: activeOutletId,
+          userId: user.id,
+          todayStart,
         });
         if (cancelled) return;
-        const orders = data?.data?.orders || [];
+        setStatsError(false);
         setStats({
-          transactionCount: orders.length,
-          totalSales: orders.reduce((sum, o) => sum + Number(o.total || 0), 0).toLocaleString('id-ID'),
+          transactionCount: result.transactionCount,
+          totalSales: result.totalSales.toLocaleString('id-ID'),
+          truncated: result.truncated,
         });
       } catch {
-        // statistik opsional
+        if (!cancelled) {
+          setStatsError(true);
+        }
       } finally {
         if (!cancelled) setLoadingStats(false);
       }
     }
     loadStats();
     return () => { cancelled = true; };
-  }, [ordersApi, outlet?.outletId, user?.id, selection.activeOutletId]);
+  }, [ordersApi, outlet?.outletId, user?.id, selection?.activeOutletId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const activeOutletId = selection?.activeOutletId;
+    async function loadHandovers() {
+      if (!activeOutletId) {
+        if (!cancelled) setPendingHandovers(null);
+        return;
+      }
+      try {
+        const api = createShiftHandoverApi({ request: createApiRequestWrapper(apiRequest) });
+        const handovers = await api.listPending(activeOutletId);
+        if (!cancelled) setPendingHandovers(handovers.length);
+      } catch {
+        if (!cancelled) setPendingHandovers(null);
+      }
+    }
+    loadHandovers();
+    return () => { cancelled = true; };
+  }, [apiRequest, selection?.activeOutletId]);
+
+  const shiftClock = now.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const handoverHint =
+    pendingHandovers === null
+      ? 'Status serah terima belum dapat dimuat'
+      : pendingHandovers === 0
+      ? 'Tidak ada serah terima tertunda'
+      : `${pendingHandovers} serah terima menunggu konfirmasi Manager`;
 
   return (
     <AppShell
@@ -67,9 +122,9 @@ export default function CrewScreen() {
         <View style={styles.shiftBadge}>
           <Text style={styles.shiftBadgeText}>SHIFT BERJALAN</Text>
         </View>
-        <Text style={styles.shiftTitle}>Shift Pagi / Sore · sesuai penugasan</Text>
-        <Text style={styles.shiftHint}>Jam mengikuti jadwal outlet/mitra</Text>
-        <TouchableOpacity onPress={() => router.push(ROUTES.helpFaq)}>
+        <Text style={styles.shiftTitle}>Shift berjalan · {shiftClock}</Text>
+        <Text style={styles.shiftHint}>{handoverHint}</Text>
+        <TouchableOpacity onPress={() => router.push(ROUTES.crewShiftHandover)}>
           <Text style={styles.shiftLink}>Serah terima →</Text>
         </TouchableOpacity>
       </View>
@@ -77,12 +132,22 @@ export default function CrewScreen() {
       <View style={styles.metrics}>
         <View style={styles.metricCard}>
           <Text style={styles.metricLabel}>Transaksi saya</Text>
-          <Text style={styles.metricValue}>{loadingStats ? '—' : stats.transactionCount}</Text>
-          <Text style={styles.metricHint}>Hari ini</Text>
+          <Text style={styles.metricValue}>
+            {loadingStats || statsError ? '—' : stats.transactionCount}
+          </Text>
+          <Text style={styles.metricHint}>
+            {statsError
+              ? 'Gagal memuat statistik'
+              : stats.truncated
+              ? 'Hari ini (sebagian halaman)'
+              : 'Hari ini (selesai)'}
+          </Text>
         </View>
         <View style={styles.metricCard}>
           <Text style={styles.metricLabel}>Penjualan saya</Text>
-          <Text style={styles.metricValue}>{loadingStats ? 'Rp —' : `Rp ${stats.totalSales}`}</Text>
+          <Text style={styles.metricValue}>
+            {loadingStats || statsError ? 'Rp —' : `Rp ${stats.totalSales}`}
+          </Text>
           <Text style={styles.metricHint}>Transaksi akun ini</Text>
         </View>
       </View>
