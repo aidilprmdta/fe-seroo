@@ -193,7 +193,7 @@ export default function ManagerDashboardScreen() {
   const chartTotal = chartSeries.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <ScreenFrame>
+    <ScreenFrame animated={false}>
       <FadeIn style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.container}

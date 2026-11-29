@@ -27,6 +27,8 @@ export const ROUTES = {
   notifications: "/notifications",
   inventory: "/inventory",
   waste: "/waste",
+  wasteDetail: "/waste-detail",
+  inventoryDetail: "/inventory-detail",
   lossReports: "/loss-reports",
   stockRequests: "/stock-requests",
   expenses: "/expenses",
@@ -166,7 +168,7 @@ export function isAllowedRoute(pathname, memberships, context) {
       membership?.role === "CREW" && membership.role === context?.activeRole
     );
   }
-  if (pathname === ROUTES.waste) {
+  if (pathname === ROUTES.waste || pathname === ROUTES.wasteDetail) {
     const membership = getSelectedMembership(
       memberships,
       context?.activeOutletId,
@@ -179,7 +181,21 @@ export function isAllowedRoute(pathname, memberships, context) {
       membership.role === context?.activeRole
     );
   }
-  if (pathname === ROUTES.inventory || pathname === ROUTES.lossReports) {
+  if (pathname === ROUTES.inventory || pathname === ROUTES.inventoryDetail) {
+    const membership = getSelectedMembership(
+      memberships,
+      context?.activeOutletId,
+    );
+    return (
+      (membership?.role === "CREW" ||
+        membership?.role === "MANAGER" ||
+        membership?.role === "OWNER" ||
+        membership?.role === "OWNER_MITRA" ||
+        membership?.role === "ADMIN_PUSAT") &&
+      membership.role === context?.activeRole
+    );
+  }
+  if (pathname === ROUTES.lossReports) {
     const membership = getSelectedMembership(
       memberships,
       context?.activeOutletId,

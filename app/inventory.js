@@ -2,10 +2,12 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createInventoryApi } from '../src/api/inventory';
 import { createApiRequestWrapper } from '../src/api/api';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
+import { stockStatus } from '../src/inventory/stockHistory';
 import Card from '../src/components/Card';
 import ListItem from '../src/components/ListItem';
 import BaseButton from '../src/components/BaseButton';
@@ -33,6 +35,7 @@ export default function InventoryScreen() {
   const navRole = isOwner ? 'ownerMitra' : 'manager';
   const canMutateStock = activeRole === 'MANAGER';
   const roleLabel = activeRole || 'MANAGER';
+  const router = useRouter();
 
   const [stocks, setStocks] = useState([]);
   const [movements, setMovements] = useState([]);
@@ -188,20 +191,20 @@ export default function InventoryScreen() {
             subtitle="Stok akan muncul setelah ada data."
           />
         ) : (
-          stocks.map((item) => (
-            <ListItem
-              key={item.id}
-              title={item.name}
-              subtitle={`Unit: ${item.unit} · Sisa: ${item.quantity || 0}`}
-              right={
-                <Badge
-                  label={item.minimumQuantity > 0 && item.quantity < item.minimumQuantity
-                    ? '⚠️ Rendah'
-                    : '✓ OK'}
-                />
-              }
-            />
-          ))
+          stocks.map((item) => {
+            const status = stockStatus(item);
+            return (
+              <ListItem
+                key={item.inventoryItemId}
+                title={item.name}
+                subtitle={`Unit: ${item.unit} · Sisa: ${item.quantity || 0}`}
+                right={<Badge label={status.label} variant={status.tone} />}
+                onPress={() =>
+                  router.push({ pathname: '/inventory-detail', params: { id: item.inventoryItemId } })
+                }
+              />
+            );
+          })
         )}
         <Text style={styles.sectionTitle}>Mutasi Stok</Text>
         {movements.length === 0 ? (

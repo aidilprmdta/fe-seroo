@@ -113,7 +113,7 @@ export default function ManagerAvailabilityScreen() {
   };
 
   return (
-    <ScreenFrame>
+    <ScreenFrame animated={false}>
       <FadeIn style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.container}

@@ -24,6 +24,13 @@ export function createClosingsApi({ request }) {
       const response = await request.post(`/outlets/${outletId}/closings/reopen`, data);
       return response.data;
     },
+    async updateCashDifference(outletId, closingId, data) {
+      const response = await request.patch(
+        `/outlets/${outletId}/closings/${closingId}/cash-difference`,
+        data,
+      );
+      return response.data;
+    },
     async getCashOpening(outletId, periodKey) {
       const data = await request.get(`/outlets/${outletId}/cash-openings/${periodKey}`);
       return data;

@@ -10,6 +10,7 @@ import Notice from '../../src/components/Notice';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
 import ScreenFrame from '../../src/components/ScreenFrame';
+import FadeIn from '../../src/components/FadeIn';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 
 const ROLE_OPTIONS = ['CREW', 'MANAGER'];
@@ -86,7 +87,8 @@ export default function OutletMembersScreen() {
   }, [outletId, loadMembers]);
 
   return (
-    <ScreenFrame>
+    <ScreenFrame animated={false}>
+      <FadeIn style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.container}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadMembers} />}
@@ -153,11 +155,13 @@ export default function OutletMembersScreen() {
           ))
         )}
       </ScrollView>
+      </FadeIn>
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   container: { padding: spacing.lg, gap: spacing.md },
   title: {
     ...typography.fontFamily.medium,

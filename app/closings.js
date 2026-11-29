@@ -1,10 +1,14 @@
 // ClosingsScreen — closing & cash reconciliation
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert, Share } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
 import { createClosingsApi } from '../src/api/closings';
+import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
+import { createReportPdf, createReportXlsx, bytesToBase64 } from '../src/lib/reportFiles';
+import { closingExportQuery } from '../src/lib/closingExport';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import Card from '../src/components/Card';
 import ListItem from '../src/components/ListItem';

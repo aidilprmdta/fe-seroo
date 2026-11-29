@@ -84,10 +84,24 @@ function GuardedStack() {
           </Stack.Protected>
 
           <Stack.Protected
+            guard={isAllowedRoute(ROUTES.inventoryDetail, memberships, selection)}
+            redirectTo={landingRoute}
+          >
+            <Stack.Screen name="inventory-detail" />
+          </Stack.Protected>
+
+          <Stack.Protected
             guard={isAllowedRoute(ROUTES.waste, memberships, selection)}
             redirectTo={landingRoute}
           >
             <Stack.Screen name="waste" />
+          </Stack.Protected>
+
+          <Stack.Protected
+            guard={isAllowedRoute(ROUTES.wasteDetail, memberships, selection)}
+            redirectTo={landingRoute}
+          >
+            <Stack.Screen name="waste-detail" />
           </Stack.Protected>
 
           <Stack.Protected

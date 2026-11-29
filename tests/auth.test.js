@@ -215,6 +215,42 @@ test("protected route policy blocks login after auth and blocks wrong role scree
     activeRole: "MANAGER",
   };
   assert.equal(isAllowedRoute(ROUTES.manager, memberships, managerContext), true);
+  assert.equal(
+    isAllowedRoute(ROUTES.managerTransactions, memberships, managerContext),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(
+      ROUTES.managerTransactions,
+      [{ ...memberships[0], role: "OWNER_MITRA" }],
+      { activeOutletId: "outlet-a", activeRole: "OWNER_MITRA" },
+    ),
+    false,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.managerCashDifference, memberships, managerContext),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(
+      ROUTES.managerCashDifference,
+      [{ ...memberships[0], role: "OWNER_MITRA" }],
+      { activeOutletId: "outlet-a", activeRole: "OWNER_MITRA" },
+    ),
+    false,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.managerAudit, memberships, managerContext),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(
+      ROUTES.managerAudit,
+      [{ ...memberships[0], role: "OWNER_MITRA" }],
+      { activeOutletId: "outlet-a", activeRole: "OWNER_MITRA" },
+    ),
+    false,
+  );
   assert.equal(isAllowedRoute(ROUTES.owner, memberships, managerContext), false);
   assert.equal(isAllowedRoute(ROUTES.crewPos, memberships, managerContext), false);
   assert.equal(isAllowedRoute(ROUTES.login, memberships, managerContext), false);
@@ -228,9 +264,22 @@ test("protected route policy blocks login after auth and blocks wrong role scree
     ),
     true,
   );
+
+  const crewMemberships = [{ ...memberships[0], role: "CREW" }];
+  const crewContext = { activeOutletId: "outlet-a", activeRole: "CREW" };
+  for (const route of [
+    ROUTES.crewQrisVerify,
+    ROUTES.crewReceiptPreview,
+    ROUTES.crewTransactionDetail,
+    ROUTES.crewCancelRequest,
+    ROUTES.crewShiftHandover,
+  ]) {
+    assert.equal(isAllowedRoute(route, crewMemberships, crewContext), true, route);
+    assert.equal(isAllowedRoute(route, memberships, managerContext), false, route);
+  }
 });
 
-test("inventory and waste routes are limited to selected Crew and Manager membership", () => {
+test("inventory routes allow read-only owner roles; waste follows crew/manager/owner-mitra policy", () => {
   const crewMembership = [{ ...memberships[0], role: "CREW" }];
   const crewContext = { activeOutletId: "outlet-a", activeRole: "CREW" };
   assert.equal(
@@ -239,15 +288,50 @@ test("inventory and waste routes are limited to selected Crew and Manager member
   );
   assert.equal(isAllowedRoute(ROUTES.waste, crewMembership, crewContext), true);
 
+  // Persediaan (Figma 04/09): Owner Mitra memantau read-only — backend juga mengizinkan.
+  const ownerMitraMembership = [{ ...memberships[0], role: "OWNER_MITRA" }];
+  const ownerMitraContext = { activeOutletId: "outlet-a", activeRole: "OWNER_MITRA" };
+  assert.equal(
+    isAllowedRoute(ROUTES.inventory, ownerMitraMembership, ownerMitraContext),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.inventoryDetail, ownerMitraMembership, ownerMitraContext),
+    true,
+  );
+  assert.equal(isAllowedRoute(ROUTES.waste, ownerMitraMembership, ownerMitraContext), true);
+  assert.equal(
+    isAllowedRoute(ROUTES.wasteDetail, ownerMitraMembership, ownerMitraContext),
+    true,
+  );
+
+  // Role OWNER legacy tetap boleh memantau persediaan (backend mengizinkannya).
   const ownerMembership = [{ ...memberships[0], role: "OWNER" }];
   const ownerContext = { activeOutletId: "outlet-a", activeRole: "OWNER" };
   assert.equal(
     isAllowedRoute(ROUTES.inventory, ownerMembership, ownerContext),
-    false,
+    true,
   );
   assert.equal(isAllowedRoute(ROUTES.waste, ownerMembership, ownerContext), false);
+
+  // Detail mengikuti guard yang sama dengan daftar.
+  assert.equal(
+    isAllowedRoute(ROUTES.wasteDetail, crewMembership, crewContext),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.inventoryDetail, crewMembership, crewContext),
+    true,
+  );
   assert.equal(
     isAllowedRoute(ROUTES.waste, crewMembership, {
+      activeOutletId: "outlet-b",
+      activeRole: "CREW",
+    }),
+    false,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.inventoryDetail, crewMembership, {
       activeOutletId: "outlet-b",
       activeRole: "CREW",
     }),

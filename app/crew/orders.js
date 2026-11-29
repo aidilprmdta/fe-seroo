@@ -12,6 +12,7 @@ import BaseButton from '../../src/components/BaseButton';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
 import ScreenFrame from '../../src/components/ScreenFrame';
+import FadeIn from '../../src/components/FadeIn';
 import Notice from '../../src/components/Notice';
 import ConfirmDialog from '../../src/components/ConfirmDialog';
 
@@ -74,7 +75,8 @@ export default function CrewOrdersScreen() {
   }, [router]);
 
   return (
-    <ScreenFrame>
+    <ScreenFrame animated={false}>
+      <FadeIn style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.container}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
@@ -119,11 +121,13 @@ export default function CrewOrdersScreen() {
           ))
         )}
       </ScrollView>
+      </FadeIn>
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   container: { padding: spacing.lg, gap: spacing.md },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   text: {

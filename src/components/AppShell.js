@@ -192,7 +192,7 @@ export default function AppShell({
   };
 
   return (
-    <ScreenFrame>
+    <ScreenFrame animated={false}>
       {isTablet ? (
         <View style={styles.tabletRow}>
           <View style={[styles.sidebar, { width: Math.min(240, width * 0.2) }]}>
