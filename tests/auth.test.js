@@ -626,9 +626,9 @@ test("invalid refresh clears local credentials and signals the auth gate", async
   assert.equal(expiredCount, 1);
 });
 
-test("auto-lock policy locks at 10 minutes and not before", () => {
+test("auto-lock policy locks at 5 minutes and not before", () => {
   const start = 1_000_000;
-  assert.equal(AUTO_LOCK_TIMEOUT_MS, 10 * 60 * 1000);
+  assert.equal(AUTO_LOCK_TIMEOUT_MS, 5 * 60 * 1000);
   assert.equal(shouldAutoLock(start, start + AUTO_LOCK_TIMEOUT_MS - 1), false);
   assert.equal(shouldAutoLock(start, start + AUTO_LOCK_TIMEOUT_MS), true);
   assert.equal(shouldAutoLock(Number.NaN, start), false);

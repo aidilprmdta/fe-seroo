@@ -21,7 +21,7 @@ export default function AutoLockGate({ children }) {
   const backgroundAtRef = useRef(null);
   const sessionStartedAtRef = useRef(0);
 
-  // Sesi baru belum mungkin idle 10 menit. Lock yang datang lebih awal dari itu
+  // Sesi baru belum mungkin idle 5 menit. Lock yang datang lebih awal dari itu
   // pasti berasal dari timestamp lama/event telat, jadi jangan ditampilkan.
   const lockAllowed =
     Number.isFinite(authenticatedAt) &&
@@ -108,7 +108,7 @@ export default function AutoLockGate({ children }) {
           <Text style={styles.eyebrow}>Seroo · Keamanan</Text>
           <Text style={styles.title}>Layar dikunci</Text>
           <Text style={styles.body}>
-            Layar dikunci setelah tidak ada aktivitas selama 10 menit. Login ulang diperlukan untuk melanjutkan.
+            Layar dikunci setelah tidak ada aktivitas selama 5 menit. Login ulang diperlukan untuk melanjutkan.
           </Text>
           <Pressable
             accessibilityRole="button"

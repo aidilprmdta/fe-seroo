@@ -1,4 +1,16 @@
 // cashFlow.js — normalisasi respons GET /:outletId/reports/cash-flow untuk UI.
+export const PAYMENT_METHOD_LABELS = {
+  CASH: 'Tunai',
+  QRIS: 'QRIS',
+  SPLIT: 'Split',
+  SHOPEEFOOD_IN_APP: 'ShopeeFood In-App',
+  SHOPEEFOOD_COD: 'ShopeeFood COD',
+};
+
+export function paymentMethodLabel(method) {
+  return PAYMENT_METHOD_LABELS[method] || method || '-';
+}
+
 export function defaultCashFlowRange(today = new Date(), days = 30) {
   const end = new Date(today);
   const start = new Date(today);
@@ -20,6 +32,14 @@ export function normalizeCashFlow(payload) {
       }))
     : [];
   const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const byMethod = Array.isArray(report.byMethod)
+    ? report.byMethod.map((entry) => ({
+        method: entry.method,
+        label: paymentMethodLabel(entry.method),
+        count: Number(entry.count || 0),
+        total: Number(entry.total || 0),
+      }))
+    : [];
   const toNumber = (value, fallback) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
@@ -29,6 +49,7 @@ export function normalizeCashFlow(payload) {
     startDate: report.startDate || null,
     endDate: report.endDate || null,
     rows,
+    byMethod,
     summary: {
       // Field *Amount dari backend dipakai lebih dulu; fallback ke jumlah baris.
       totalSales: toNumber(summary.totalSalesAmount, sum('totalSales')),

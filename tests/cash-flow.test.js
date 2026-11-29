@@ -21,6 +21,10 @@ test('normalizeCashFlow memakai field numerik backend bila tersedia', () => {
       netCashAmount: 1300,
       orderCount: 3,
     },
+    byMethod: [
+      { method: 'CASH', count: 2, total: 1000 },
+      { method: 'SHOPEEFOOD_IN_APP', count: 1, total: 500 },
+    ],
     dailyRows: [
       { day: '2026-11-01', orderCount: 2, totalSales: 1000, totalExpenses: 200, netCash: 800 },
       { day: '2026-11-02', orderCount: 1, totalSales: 500, totalExpenses: 0, netCash: 500 },
@@ -34,6 +38,10 @@ test('normalizeCashFlow memakai field numerik backend bila tersedia', () => {
     orderCount: 3,
   });
   assert.equal(result.rows.length, 2);
+  assert.deepEqual(result.byMethod, [
+    { method: 'CASH', label: 'Tunai', count: 2, total: 1000 },
+    { method: 'SHOPEEFOOD_IN_APP', label: 'ShopeeFood In-App', count: 1, total: 500 },
+  ]);
 });
 
 test('normalizeCashFlow fallback menghitung dari baris harian', () => {

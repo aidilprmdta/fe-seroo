@@ -309,6 +309,18 @@ export default function ClosingsScreen() {
       >
         {error && <Notice message={error} type="error" />}
 
+        {closings[0] &&
+          (closings[0].status === 'REOPENED' || Number(closings[0].unfinishedCount) > 0) && (
+            <Notice
+              type="warning"
+              message={`Periode ${closings[0].periodKey} belum final: ${
+                Number(closings[0].unfinishedCount) || 0
+              } transaksi belum selesai${
+                closings[0].status === 'REOPENED' ? ' dan closing sudah dibuka kembali' : ''
+              }. Laporan periode ini masih dapat berubah.`}
+            />
+          )}
+
         {outboxSummary.totalUnresolved > 0 && (
           <Notice
             type="warning"

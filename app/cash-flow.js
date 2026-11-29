@@ -159,6 +159,22 @@ export default function CashFlowScreen() {
               </Text>
             </Card>
 
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>Sumber & metode</Text>
+              {cashFlow.byMethod.length === 0 ? (
+                <Text style={styles.cardNote}>Belum ada pembayaran tercatat pada rentang ini.</Text>
+              ) : (
+                cashFlow.byMethod.map((entry) => (
+                  <View key={entry.method} style={styles.methodRow}>
+                    <Text style={styles.rowDay}>{entry.label}</Text>
+                    <Text style={styles.rowLine}>
+                      {entry.count} pembayaran · Rp {formatRupiah(entry.total)}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </Card>
+
             <Text style={styles.sectionTitle}>Arus kas harian</Text>
             {cashFlow.rows.length === 0 ? (
               <EmptyState title="Tidak ada baris harian" subtitle="Tidak ada transaksi pada rentang ini." />
@@ -244,6 +260,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   rowCard: { gap: spacing.xs },
+  methodRow: {
+    gap: 2,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.light.divider,
+  },
   rowDay: {
     ...typography.fontFamily.semibold,
     fontWeight: typography.weights.semibold,
