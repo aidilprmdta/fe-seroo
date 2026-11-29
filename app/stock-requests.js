@@ -1,6 +1,7 @@
 // StockRequestsScreen — permintaan stok crew + persetujuan manager
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
 import { createStockRequestsApi } from '../src/api/stock-requests';
@@ -25,10 +26,10 @@ function uuidv4() {
 }
 
 function statusLabel(status) {
-  if (status === 'PENDING') return '⏳ Menunggu';
-  if (status === 'APPROVED') return '✓ Disetujui';
+  if (status === 'PENDING') return 'Menunggu';
+  if (status === 'APPROVED') return 'Disetujui';
   if (status === 'REJECTED') return '✗ Ditolak';
-  return '✓ Selesai';
+  return 'Selesai';
 }
 
 export default function StockRequestsScreen() {
@@ -168,7 +169,7 @@ export default function StockRequestsScreen() {
           </View>
         ) : requests.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📦</Text>}
+            icon={<Icon name="cube-outline" size={40} />}
             title="Tidak ada permintaan"
             subtitle="Permintaan stok akan muncul di sini."
           />

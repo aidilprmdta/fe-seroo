@@ -19,13 +19,13 @@ import {
 
 const sizes = {
   sm: {
-    height: 36,
+    height: 44,
     fontSize: typography.sizes.sm,
     paddingHorizontal: spacing.sm,
     borderRadius: radii.sm,
   },
   md: {
-    height: 44,
+    height: 48,
     fontSize: typography.sizes.base,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,

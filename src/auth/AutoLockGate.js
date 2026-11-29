@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   overlay: {
     flex: 1,
-    backgroundColor: "#0F172A",
+    backgroundColor: colors.light.maroon,
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.lg,
@@ -149,10 +149,10 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 420,
     borderRadius: 20,
-    backgroundColor: colors.surface ?? "#FFFFFF",
+    backgroundColor: colors.light.surface,
     padding: spacing.xl,
     gap: spacing.md,
-    shadowColor: "#000",
+    shadowColor: 'rgba(0,0,0,0.4)',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -169,5 +169,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.lg,
   },
-  buttonText: { color: colors.light.onPrimary ?? "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  buttonText: { color: colors.light.onPrimary, fontSize: 16, fontWeight: "800" },
 });

@@ -1,6 +1,7 @@
 // ActivityNav — bottom nav reference Figma 171:294 / 171:206 (Aktivitas aktif)
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import Icon from './Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthContext';
 import { colors, spacing, typography, radii } from '../theme/tokens';
@@ -25,10 +26,10 @@ export default function ActivityNav() {
   const routes = routesForRole(role);
 
   const items = [
-    { key: 'beranda', label: 'Beranda', icon: '⌂', route: routes.home },
-    { key: 'menu', label: 'Menu', icon: '▦', route: routes.menu },
-    { key: 'aktivitas', label: 'Aktivitas', icon: '≡', route: '/notifications' },
-    { key: 'profil', label: 'Profil', icon: '○', route: '/profile' },
+    { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: routes.home },
+    { key: 'menu', label: 'Menu', icon: 'grid-outline', route: routes.menu },
+    { key: 'aktivitas', label: 'Aktivitas', icon: 'list-outline', route: '/notifications' },
+    { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
   ];
 
   return (
@@ -37,7 +38,7 @@ export default function ActivityNav() {
         const active = item.key === 'aktivitas';
         return (
           <TouchableOpacity key={item.key} style={styles.item} onPress={() => router.push(item.route)}>
-            <Text style={[styles.icon, active && styles.active]}>{item.icon}</Text>
+            <Icon name={item.icon} size={18} color={active ? colors.light.primary : colors.light.textSecondary} />
             <Text style={[styles.label, active && styles.active]}>{item.label}</Text>
           </TouchableOpacity>
         );

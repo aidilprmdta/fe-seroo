@@ -1,6 +1,7 @@
 // OwnerDashboardScreen — owner mitra dashboard (read-only)
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { ROUTES } from '../../src/auth/routePolicy';
@@ -112,7 +113,7 @@ export default function OwnerDashboardScreen() {
         <View style={styles.metrics}>
           <Card style={metricCardStyle}>
             <View style={styles.metricHeader}>
-              <Text style={styles.metricIcon}>💵</Text>
+              <Icon name="cash-outline" size={20} />
               <Text style={styles.metricLabel}>Omzet Kas</Text>
             </View>
             <Text style={styles.metricValue}>
@@ -121,7 +122,7 @@ export default function OwnerDashboardScreen() {
           </Card>
           <Card style={metricCardStyle}>
             <View style={styles.metricHeader}>
-              <Text style={styles.metricIcon}>📱</Text>
+              <Icon name="phone-portrait-outline" size={20} />
               <Text style={styles.metricLabel}>Omzet QRIS</Text>
             </View>
             <Text style={styles.metricValue}>
@@ -130,7 +131,7 @@ export default function OwnerDashboardScreen() {
           </Card>
           <Card style={metricCardStyle}>
             <View style={styles.metricHeader}>
-              <Text style={styles.metricIcon}>📦</Text>
+              <Icon name="cube-outline" size={20} />
               <Text style={styles.metricLabel}>Stok</Text>
             </View>
             <Text style={styles.metricValue}>
@@ -139,7 +140,7 @@ export default function OwnerDashboardScreen() {
           </Card>
           <Card style={metricCardStyle}>
             <View style={styles.metricHeader}>
-              <Text style={styles.metricIcon}>📊</Text>
+              <Icon name="bar-chart-outline" size={20} />
               <Text style={styles.metricLabel}>Pengeluaran</Text>
             </View>
             <Text style={styles.metricValue}>
@@ -158,7 +159,7 @@ export default function OwnerDashboardScreen() {
                 onPress={() => setMonthKey(shiftMonth(monthKey, -1))}
                 style={styles.monthButton}
               >
-                <Text style={styles.monthButtonText}>‹</Text>
+                <Icon name="chevron-back" size={18} />
               </TouchableOpacity>
               <Text style={styles.monthText}>{monthLabel(monthKey)}</Text>
               <TouchableOpacity
@@ -166,7 +167,7 @@ export default function OwnerDashboardScreen() {
                 onPress={() => setMonthKey(shiftMonth(monthKey, 1))}
                 style={styles.monthButton}
               >
-                <Text style={styles.monthButtonText}>›</Text>
+                <Icon name="chevron-forward" size={18} />
               </TouchableOpacity>
             </View>
           </View>

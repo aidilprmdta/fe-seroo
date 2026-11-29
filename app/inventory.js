@@ -1,6 +1,7 @@
 // InventoryScreen — stok aktif + form Stok Masuk / Stok Sesuai
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
@@ -186,7 +187,7 @@ export default function InventoryScreen() {
           </View>
         ) : stocks.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📦</Text>}
+            icon={<Icon name="cube-outline" size={40} />}
             title="Tidak ada stok"
             subtitle="Stok akan muncul setelah ada data."
           />
@@ -209,7 +210,7 @@ export default function InventoryScreen() {
         <Text style={styles.sectionTitle}>Mutasi Stok</Text>
         {movements.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📦</Text>}
+            icon={<Icon name="cube-outline" size={40} />}
             title="Belum ada mutasi"
             subtitle="Mutasi stok akan muncul setelah dicatat."
           />

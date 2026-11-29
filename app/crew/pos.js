@@ -1,6 +1,7 @@
 // CrewPOSScreen — POS lengkap: katalog + add-on + keranjang + pembayaran + kirim order
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert, AppState, Image } from 'react-native';
+import Icon from '../../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -443,7 +444,7 @@ export default function CrewPOSScreen() {
         {needsReviewCount > 0 && (
           <View style={styles.reviewBannerWrapper}>
             <Notice
-              message={`⚠️ ${needsReviewCount} pesanan membutuhkan peninjauan (misal: menu tidak tersedia di outlet). Hubungi Manager.`}
+              message={`${needsReviewCount} pesanan membutuhkan peninjauan (misal: menu tidak tersedia di outlet). Hubungi Manager.`}
               type="error"
             />
             <TouchableOpacity
@@ -451,7 +452,7 @@ export default function CrewPOSScreen() {
               onPress={openReviewDetails}
             >
               <Text style={styles.reviewDetailButtonText}>
-                🔍 Lihat Rincian Masalah ({needsReviewCount})
+                <Icon name="search-outline" size={14} /> Lihat Rincian Masalah ({needsReviewCount})
               </Text>
             </TouchableOpacity>
           </View>
@@ -586,7 +587,7 @@ export default function CrewPOSScreen() {
               styles.paymentMethodText,
               paymentMethod === method && styles.paymentMethodTextActive,
             ]}>
-              {method === 'CASH' ? '💵' : method === 'QRIS' ? '📱' : '👥'} {method}
+              <Icon name={method === 'CASH' ? 'cash-outline' : method === 'QRIS' ? 'phone-portrait-outline' : 'people-outline'} size={14} /> {method}
             </Text>
           </TouchableOpacity>
         ))}
@@ -632,7 +633,7 @@ export default function CrewPOSScreen() {
         </View>
       ) : (
         <EmptyState
-          icon={<Text style={styles.emptyIcon}>🛒</Text>}
+          icon={<Icon name="cart-outline" size={40} />}
           title="Keranjang kosong"
           subtitle="Pilih menu dari katalog untuk memulai pesanan."
         />
@@ -679,7 +680,7 @@ export default function CrewPOSScreen() {
                 onPress={() => toggleAddOn(a)}
               >
                 <Text style={[styles.addOnName, selected && styles.addOnNameSelected]}>
-                  {selected ? '✓ ' : ''}{a.name}
+                  {selected ? <Icon name="checkmark-outline" size={12} /> : null}{a.name}
                 </Text>
                 <Text style={styles.addOnPrice}>Rp {formatRupiah(a.price)}</Text>
               </TouchableOpacity>
@@ -821,7 +822,7 @@ export default function CrewPOSScreen() {
 
               <View style={styles.reviewNoticeFoot}>
                 <Text style={styles.reviewNoticeFootText}>
-                  ℹ️ Sesuai standar keamanan Seroo, pesanan ini tidak dihapus dan tidak dikirim otomatis tanpa verifikasi.
+                  Sesuai standar keamanan Seroo, pesanan ini tidak dihapus dan tidak dikirim otomatis tanpa verifikasi.
                 </Text>
               </View>
             </View>
@@ -881,7 +882,7 @@ const styles = StyleSheet.create({
   checkoutWrapper: { gap: spacing.md },
   checkoutSummary: { backgroundColor: colors.light.surface, borderWidth: 1, borderColor: colors.light.border, borderRadius: radii.md, padding: spacing.md, gap: spacing.sm },
   checkoutSectionTitle: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 14, color: colors.light.textPrimary },
-  unpaidBadge: { alignSelf: 'flex-start', backgroundColor: '#F4E6D2', borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  unpaidBadge: { alignSelf: 'flex-start', backgroundColor: colors.light.surfaceMuted, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   unpaidBadgeText: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 10, color: colors.light.maroon },
   checkoutItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   checkoutItemName: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 11, color: colors.light.textPrimary },
@@ -1054,7 +1055,7 @@ const styles = StyleSheet.create({
   reviewNoticeFoot: {
     marginTop: spacing.sm,
     padding: spacing.xs,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: colors.light.surfaceSecondary,
     borderRadius: radii.sm,
   },
   reviewNoticeFootText: {

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import ScreenFrame from './ScreenFrame';
 import FadeIn from './FadeIn';
 import AccountActions from './AccountActions';
+import Icon from './Icon';
 import { useAuth } from '../auth/AuthContext';
 import { createApiRequestWrapper } from '../api/api';
 import { createNotificationsApi } from '../notifications/api';
@@ -13,88 +14,89 @@ import { colors, spacing, typography, radii } from '../theme/tokens';
 export const NAV = {
   crew: {
     phone: [
-      { key: 'beranda', label: 'Beranda', icon: '⌂', route: '/crew' },
-      { key: 'menu', label: 'Kasir', icon: '▦', route: '/crew/pos' },
-      { key: 'shopee', label: 'Shopee', icon: '🛒', route: '/crew/shopee-food' },
-      { key: 'recept', label: 'Struk', icon: '🧾', route: '/crew/receipt-preview' },
-      { key: 'qris', label: 'Verif QRIS', icon: '✓', route: '/crew/qris-verify' },
-      { key: 'pesanan', label: 'Pesanan Saya', icon: '≡', route: '/crew/orders' },
-      { key: 'stok', label: 'Stok', icon: '○', route: '/stock-requests' },
-      { key: 'waste', label: 'Waste', icon: '!', route: '/waste' },
+      { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
+      { key: 'menu', label: 'Kasir', icon: 'grid-outline', route: '/crew/pos' },
+      { key: 'shopee', label: 'Shopee', icon: 'cart-outline', route: '/crew/shopee-food' },
+      { key: 'recept', label: 'Struk', icon: 'receipt-outline', route: '/crew/receipt-preview' },
+      { key: 'qris', label: 'Verif QRIS', icon: 'checkmark-circle-outline', route: '/crew/qris-verify' },
+      { key: 'pesanan', label: 'Pesanan Saya', icon: 'list-outline', route: '/crew/orders' },
+      { key: 'stok', label: 'Stok', icon: 'cube-outline', route: '/stock-requests' },
+      { key: 'waste', label: 'Waste', icon: 'alert-circle-outline', route: '/waste' },
     ],
     tablet: [
-      { key: 'beranda', label: 'Beranda', icon: '⌂', route: '/crew' },
-      { key: 'menu', label: 'Kasir', icon: '▦', route: '/crew/pos' },
-      { key: 'shopee', label: 'ShopeeFood', icon: '🛒', route: '/crew/shopee-food' },
-      { key: 'pesanan', label: 'Pesanan Saya', icon: '≡', route: '/crew/orders' },
-      { key: 'stok', label: 'Status Stok', icon: '○', route: '/inventory' },
-      { key: 'waste', label: 'Waste & Kehilangan', icon: '!', route: '/waste' },
-      { key: 'permintaan', label: 'Permintaan Stok', icon: '↗', route: '/stock-requests' },
-      { key: 'profil', label: 'Profil', icon: '◉', route: '/profile' },
+      { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
+      { key: 'menu', label: 'Kasir', icon: 'grid-outline', route: '/crew/pos' },
+      { key: 'shopee', label: 'ShopeeFood', icon: 'cart-outline', route: '/crew/shopee-food' },
+      { key: 'pesanan', label: 'Pesanan Saya', icon: 'list-outline', route: '/crew/orders' },
+      { key: 'stok', label: 'Status Stok', icon: 'cube-outline', route: '/inventory' },
+      { key: 'waste', label: 'Waste & Kehilangan', icon: 'alert-circle-outline', route: '/waste' },
+      { key: 'permintaan', label: 'Permintaan Stok', icon: 'arrow-up-circle-outline', route: '/stock-requests' },
+      { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
   },
   manager: {
     phone: [
-      { key: 'beranda', label: 'Beranda', icon: '⌂', route: '/manager/dashboard' },
-      { key: 'transaksi', label: 'Transaksi', icon: '≡', route: '/manager/transactions' },
-      { key: 'stok', label: 'Stok', icon: '▦', route: '/inventory' },
-      { key: 'biaya', label: 'Biaya', icon: 'Rp', route: '/expenses' },
-      { key: 'closing', label: 'Closing', icon: '✓', route: '/closings' },
-      { key: 'selisih', label: 'Selisih kas', icon: '!', route: '/manager/cash-difference' },
-      { key: 'aktivitas', label: 'Aktivitas', icon: '◷', route: '/manager/audit' },
-      { key: 'laporan', label: 'Laporan', icon: '≡', route: '/reports' },
-      { key: 'waste', label: 'Waste', icon: '!', route: '/waste' },
+      { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/manager/dashboard' },
+      { key: 'transaksi', label: 'Transaksi', icon: 'list-outline', route: '/manager/transactions' },
+      { key: 'stok', label: 'Stok', icon: 'grid-outline', route: '/inventory' },
+      { key: 'biaya', label: 'Biaya', icon: 'cash-outline', route: '/expenses' },
+      { key: 'closing', label: 'Closing', icon: 'checkmark-circle-outline', route: '/closings' },
+      { key: 'selisih', label: 'Selisih kas', icon: 'alert-circle-outline', route: '/manager/cash-difference' },
+      { key: 'aktivitas', label: 'Aktivitas', icon: 'time-outline', route: '/manager/audit' },
+      { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
+      { key: 'waste', label: 'Waste', icon: 'alert-circle-outline', route: '/waste' },
     ],
     tablet: [
-      { key: 'beranda', label: 'Beranda', icon: '⌂', route: '/manager/dashboard' },
-      { key: 'transaksi', label: 'Transaksi', icon: '≡', route: '/manager/transactions' },
-      { key: 'menu', label: 'Menu outlet', icon: '▦', route: '/admin/catalog' },
-      { key: 'stok', label: 'Inventaris', icon: '○', route: '/inventory' },
-      { key: 'waste', label: 'Waste / kehilangan', icon: '!', route: '/waste' },
-      { key: 'biaya', label: 'Pengeluaran', icon: 'Rp', route: '/expenses' },
-      { key: 'closing', label: 'Closing', icon: '✓', route: '/closings' },
-      { key: 'selisih', label: 'Selisih kas', icon: '!', route: '/manager/cash-difference' },
-      { key: 'aktivitas', label: 'Aktivitas', icon: '◷', route: '/manager/audit' },
-      { key: 'laporan', label: 'Laporan', icon: '≡', route: '/reports' },
-      { key: 'permintaan', label: 'Permintaan stok', icon: '↗', route: '/stock-requests' },
-      { key: 'profil', label: 'Profil', icon: '◉', route: '/profile' },
-      { key: 'shift', label: 'Serah Terima', icon: '↩', route: '/manager/shift-handover' },
+      { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/manager/dashboard' },
+      { key: 'transaksi', label: 'Transaksi', icon: 'list-outline', route: '/manager/transactions' },
+      { key: 'menu', label: 'Menu outlet', icon: 'grid-outline', route: '/admin/catalog' },
+      { key: 'stok', label: 'Inventaris', icon: 'cube-outline', route: '/inventory' },
+      { key: 'waste', label: 'Waste / kehilangan', icon: 'alert-circle-outline', route: '/waste' },
+      { key: 'biaya', label: 'Pengeluaran', icon: 'cash-outline', route: '/expenses' },
+      { key: 'closing', label: 'Closing', icon: 'checkmark-circle-outline', route: '/closings' },
+      { key: 'selisih', label: 'Selisih kas', icon: 'alert-circle-outline', route: '/manager/cash-difference' },
+      { key: 'aktivitas', label: 'Aktivitas', icon: 'time-outline', route: '/manager/audit' },
+      { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
+      { key: 'permintaan', label: 'Permintaan stok', icon: 'arrow-up-circle-outline', route: '/stock-requests' },
+      { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
+      { key: 'shift', label: 'Serah Terima', icon: 'return-down-back-outline', route: '/manager/shift-handover' },
     ],
   },
   ownerMitra: {
     phone: [
-      { key: 'ringkasan', label: 'Ringkasan', icon: '⌂', route: '/owner/dashboard' },
-      { key: 'laporan', label: 'Laporan', icon: '≡', route: '/reports' },
-      { key: 'stok', label: 'Stok', icon: '▦', route: '/inventory' },
-      { key: 'closing', label: 'Closing', icon: '✓', route: '/closings' },
-      { key: 'waste', label: 'Waste', icon: '!', route: '/waste' },
+      { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/owner/dashboard' },
+      { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
+      { key: 'stok', label: 'Stok', icon: 'grid-outline', route: '/inventory' },
+      { key: 'closing', label: 'Closing', icon: 'checkmark-circle-outline', route: '/closings' },
+      { key: 'waste', label: 'Waste', icon: 'alert-circle-outline', route: '/waste' },
     ],
     tablet: [
-      { key: 'ringkasan', label: 'Ringkasan', icon: '⌂', route: '/owner/dashboard' },
-      { key: 'outlet', label: 'Outlet saya', icon: '⌖', route: '/owner/outlet-members' },
-      { key: 'laporan', label: 'Laporan keuangan', icon: '≡', route: '/reports' },
-      { key: 'stok', label: 'Persediaan', icon: '▦', route: '/inventory' },
-      { key: 'waste', label: 'Waste / kehilangan', icon: '!', route: '/waste' },
-      { key: 'closing', label: 'Closing & ekspor', icon: '✓', route: '/closings' },
-      { key: 'profil', label: 'Profil', icon: '◉', route: '/profile' },
+      { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/owner/dashboard' },
+      { key: 'outlet', label: 'Outlet saya', icon: 'location-outline', route: '/owner/outlet-members' },
+      { key: 'laporan', label: 'Laporan keuangan', icon: 'list-outline', route: '/reports' },
+      { key: 'stok', label: 'Persediaan', icon: 'grid-outline', route: '/inventory' },
+      { key: 'waste', label: 'Waste / kehilangan', icon: 'alert-circle-outline', route: '/waste' },
+      { key: 'closing', label: 'Closing & ekspor', icon: 'checkmark-circle-outline', route: '/closings' },
+      { key: 'aktivitas', label: 'Aktivitas', icon: 'time-outline', route: '/manager/audit' },
+      { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
   },
   ownerPusat: {
     phone: [
-      { key: 'ringkasan', label: 'Ringkasan', icon: '⌂', route: '/admin/dashboard' },
-      { key: 'menu', label: 'Master Menu', icon: '▦', route: '/admin/catalog' },
-      { key: 'akun', label: 'Akun', icon: '♙', route: '/admin/accounts' },
-      { key: 'outlet', label: 'Outlet', icon: '⌖', route: '/admin/outlets' },
-      { key: 'keamanan', label: 'Keamanan', icon: '○', route: '/admin/audit' },
+      { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/admin/dashboard' },
+      { key: 'menu', label: 'Master Menu', icon: 'grid-outline', route: '/admin/catalog' },
+      { key: 'akun', label: 'Akun', icon: 'people-outline', route: '/admin/accounts' },
+      { key: 'outlet', label: 'Outlet', icon: 'location-outline', route: '/admin/outlets' },
+      { key: 'keamanan', label: 'Keamanan', icon: 'shield-checkmark-outline', route: '/admin/audit' },
     ],
     tablet: [
-      { key: 'ringkasan', label: 'Ringkasan', icon: '⌂', route: '/admin/dashboard' },
-      { key: 'menu', label: 'Master menu', icon: '▦', route: '/admin/catalog' },
-      { key: 'harga', label: 'Harga', icon: 'Rp', route: '/admin/catalog' },
-      { key: 'akun', label: 'Manajemen akun', icon: '♙', route: '/admin/accounts' },
-      { key: 'outlet', label: 'Outlet & membership', icon: '⌖', route: '/admin/outlets' },
-      { key: 'keamanan', label: 'Keamanan akun', icon: '○', route: '/admin/audit' },
-      { key: 'profil', label: 'Profil', icon: '◉', route: '/profile' },
+      { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/admin/dashboard' },
+      { key: 'menu', label: 'Master menu', icon: 'grid-outline', route: '/admin/catalog' },
+      { key: 'harga', label: 'Harga', icon: 'cash-outline', route: '/admin/catalog' },
+      { key: 'akun', label: 'Manajemen akun', icon: 'people-outline', route: '/admin/accounts' },
+      { key: 'outlet', label: 'Outlet & membership', icon: 'location-outline', route: '/admin/outlets' },
+      { key: 'keamanan', label: 'Keamanan akun', icon: 'shield-checkmark-outline', route: '/admin/audit' },
+      { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
   },
 };
@@ -144,10 +146,11 @@ export default function AppShell({
   const renderBell = () => (
     <TouchableOpacity
       style={styles.bell}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       onPress={() => router.push('/notifications')}
       accessibilityLabel={`Notifikasi, ${unreadCount} perlu tindakan`}
     >
-      <Text style={styles.bellIcon}>🔔</Text>
+      <Icon name="notifications-outline" size={18} />
       {unreadCount > 0 && (
         <View style={styles.bellBadge}>
           <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -185,7 +188,11 @@ export default function AppShell({
         style={[styles.navItem, isActive && styles.navActive]}
         onPress={() => router.push(item.route)}
       >
-        <Text style={[styles.navIcon, isActive && styles.navTextActive]}>{item.icon}</Text>
+        <Icon
+          name={item.icon}
+          size={18}
+          color={isActive ? colors.light.primary : colors.light.textSecondary}
+        />
         <Text style={[styles.navLabel, isActive && styles.navTextActive]}>{item.label}</Text>
       </TouchableOpacity>
     );
@@ -278,6 +285,7 @@ export default function AppShell({
                 </View>
                 <TouchableOpacity
                   style={styles.phoneAvatar}
+                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                   onPress={() => router.push('/profile')}
                   accessibilityLabel="Buka profil"
                 >
@@ -303,8 +311,8 @@ export default function AppShell({
 
 const styles = StyleSheet.create({
   bell: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
@@ -312,7 +320,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.light.border,
   },
-  bellIcon: { fontSize: 15 },
   bellBadge: {
     position: 'absolute',
     top: -3,
@@ -356,8 +363,8 @@ const styles = StyleSheet.create({
   },
   phoneHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   phoneAvatar: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     borderRadius: 17,
     backgroundColor: colors.light.surface,
     borderWidth: 1,
@@ -423,19 +430,13 @@ const styles = StyleSheet.create({
   },
   navItem: {
     flex: 1,
-    height: 46,
+    height: 48,
     borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
   navActive: { backgroundColor: colors.light.surfaceMuted },
-  navIcon: {
-    ...typography.fontFamily.bold,
-    fontWeight: typography.weights.bold,
-    fontSize: 13,
-    color: colors.light.textSecondary,
-  },
   navLabel: {
     ...typography.fontFamily.medium,
     fontSize: 9,
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
   sidebar: {
     backgroundColor: colors.light.maroon,
     borderRightWidth: 1,
-    borderRightColor: 'rgba(255,255,255,0.12)',
+    borderRightColor: colors.light.onBrandOverlay,
   },
   tabletSidebarHeader: {
     backgroundColor: colors.light.surface,
@@ -486,8 +487,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
   },
-  tabletNavActive: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  navDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.35)' },
+  tabletNavActive: { backgroundColor: colors.light.onBrandOverlay },
+  navDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.light.onBrandOverlaySubtle },
   navDotActive: { backgroundColor: colors.light.goldBorder },
   tabletNavText: {
     ...typography.fontFamily.medium,
@@ -499,9 +500,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: 'rgba(0,0,0,0.16)',
+    backgroundColor: colors.light.onBrandShade,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: colors.light.onBrandBorder,
     borderRadius: radii.md,
     padding: spacing.sm,
     marginHorizontal: spacing.md,
@@ -511,7 +512,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: colors.light.onBrandOverlayStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -6,8 +6,9 @@ export function useResponsive() {
 
   const isSmallPhone = width < 360;
   const isPhone = width < 600;
-  const isTablet = width >= 600;
-  const isWide = width >= 900;
+  // Selaras dengan AppShell dan DESIGN-SYSTEM: tablet = >= 768 (laptop/desktop web ikut tablet).
+  const isTablet = width >= 768;
+  const isWide = width >= 1024;
 
   return {
     width,

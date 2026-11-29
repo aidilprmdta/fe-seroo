@@ -164,6 +164,20 @@ function GuardedStack() {
           </Stack.Protected>
 
           <Stack.Protected
+            guard={isAllowedRoute(ROUTES.reportExport, memberships, selection)}
+            redirectTo={landingRoute}
+          >
+            <Stack.Screen name="report-export" />
+          </Stack.Protected>
+
+          <Stack.Protected
+            guard={isAllowedRoute(ROUTES.cashFlow, memberships, selection)}
+            redirectTo={landingRoute}
+          >
+            <Stack.Screen name="cash-flow" />
+          </Stack.Protected>
+
+          <Stack.Protected
             guard={isAllowedRoute(ROUTES.closings, memberships, selection)}
             redirectTo={landingRoute}
           >

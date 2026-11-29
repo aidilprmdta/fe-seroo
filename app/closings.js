@@ -1,6 +1,7 @@
 // ClosingsScreen — closing & cash reconciliation
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert, Share } from 'react-native';
+import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
@@ -89,6 +90,8 @@ export default function ClosingsScreen() {
   const [reopening, setReopening] = useState(false);
   const [preview, setPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [exportTarget, setExportTarget] = useState(null);
+  const [exporting, setExporting] = useState(null); // 'pdf' | 'xlsx'
   const [outboxSummary, setOutboxSummary] = useState({
     waitingSyncCount: 0,
     needsReviewCount: 0,
@@ -227,6 +230,46 @@ export default function ClosingsScreen() {
     }
   }, [reopenReason, reopenTarget, outletId, loadClosings]);
 
+  // Ekspor laporan periode closing (Figma 06 · Export controls): PDF/Excel
+  // memakai generator laporan yang sama dengan layar Laporan keuangan.
+  const handleExport = useCallback(
+    async (kind) => {
+      const query = closingExportQuery(exportTarget || closings[0]);
+      if (!query) return;
+      setError(null);
+      setExporting(kind);
+      try {
+        const reportsApi = createReportsApi({ request: createApiRequestWrapper(apiRequest) });
+        const response = query.isMonthly
+          ? await reportsApi.getMonthlyReport(outletId, query.periodKey)
+          : await reportsApi.getDailyReport(outletId, query.periodKey);
+        const report = response?.data || response;
+        const bytes = kind === 'pdf'
+          ? createReportPdf(report, query.periodKey)
+          : createReportXlsx(report, query.periodKey);
+        const extension = kind === 'pdf' ? 'pdf' : 'xlsx';
+        const directory = FileSystem.cacheDirectory;
+        if (!directory) throw new Error('Direktori cache tidak tersedia.');
+        const filename = `${query.filenameBase}.${extension}`;
+        const uri = `${directory}${filename}`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        Alert.alert('Berhasil', `${filename} tersimpan di perangkat.`);
+        try {
+          await Share.share({ title: filename, message: filename, url: uri });
+        } catch {
+          // Share file tidak didukung di semua platform; file tetap tersimpan.
+        }
+      } catch (err) {
+        setError(err?.message || 'Gagal membuat file laporan closing.');
+      } finally {
+        setExporting(null);
+      }
+    },
+    [exportTarget, closings, outletId, apiRequest],
+  );
+
   const loadPreview = useCallback(async () => {
     setError(null);
     if (!periodKey.trim()) {
@@ -247,6 +290,8 @@ export default function ClosingsScreen() {
       setPreviewLoading(false);
     }
   }, [periodKey, outletId]);
+
+  const exportQuery = closingExportQuery(exportTarget || closings[0]);
 
   return (
     <AppShell
@@ -284,7 +329,7 @@ export default function ClosingsScreen() {
             onPress={() => setMode('cash')}
           >
             <Text style={[styles.modeText, mode === 'cash' && styles.modeTextActive]}>
-              🎯 Pembukaan Kas
+              <Icon name="cash-outline" size={14} /> Pembukaan Kas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -292,7 +337,7 @@ export default function ClosingsScreen() {
             onPress={() => setMode('actual')}
           >
             <Text style={[styles.modeText, mode === 'actual' && styles.modeTextActive]}>
-              💰 Rekonsiliasi Kas
+              <Icon name="wallet-outline" size={14} /> Rekonsiliasi Kas
             </Text>
           </TouchableOpacity>
         </View>
@@ -395,20 +440,24 @@ export default function ClosingsScreen() {
         <Text style={styles.sectionTitle}>Riwayat Closing</Text>
         {closings.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📊</Text>}
+            icon={<Icon name="bar-chart-outline" size={40} />}
             title="Belum ada closing"
             subtitle="Closing akan muncul di sini setelah diselesaikan."
           />
         ) : (
-          closings.map(c => (
+          closings.map(c => {
+            const isExportTarget = (exportTarget || closings[0])?.id === c.id;
+            return (
             <ListItem
               key={c.id}
               title={`Closing ${c.closingType || c.type || ''} ${c.periodKey}`}
               subtitle={`Status: ${c.status} · ${formatDisplayDate(c.closedAt || c.createdAt)}${
                 c.cashDifference ? ` · Selisih kas: Rp ${formatRupiah(c.cashDifference)} (${CASH_STATUS_LABEL[c.cashDifferenceStatus] || c.cashDifferenceStatus})` : ''
               }`}
+              onPress={() => setExportTarget(c)}
               right={
                 <View style={styles.closingRight}>
+                  {isExportTarget && <Badge label="Periode ekspor" variant="info" />}
                   <Badge
                     label={c.status === 'CLOSED' ? 'Selesai' : 'Dibuka'}
                     variant={c.status === 'CLOSED' ? 'success' : 'info'}
@@ -433,7 +482,38 @@ export default function ClosingsScreen() {
                 </View>
               }
             />
-          ))
+            );
+          })
+        )}
+
+        {exportQuery && (
+          <Card style={styles.formCard}>
+            <Text style={styles.sectionTitle}>Ekspor laporan closing</Text>
+            <Text style={styles.exportScope}>
+              Periode {exportQuery.periodKey} · {exportQuery.isMonthly ? 'Bulanan' : 'Harian'} · outlet ini
+            </Text>
+            <View style={styles.exportRow}>
+              <BaseButton
+                label="PDF"
+                onPress={() => handleExport('pdf')}
+                loading={exporting === 'pdf'}
+                disabled={!!exporting}
+                size="md"
+                variant="secondary"
+              />
+              <BaseButton
+                label="Excel"
+                onPress={() => handleExport('xlsx')}
+                loading={exporting === 'xlsx'}
+                disabled={!!exporting}
+                size="md"
+                variant="secondary"
+              />
+            </View>
+            <Text style={styles.exportHint}>
+              Ketuk baris riwayat untuk mengganti periode yang diekspor.
+            </Text>
+          </Card>
         )}
       </ScrollView>
 
@@ -605,5 +685,19 @@ const styles = StyleSheet.create({
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
     color: colors.light.textPrimary,
+  },
+  exportScope: {
+    ...typography.fontFamily.medium,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textPrimary,
+  },
+  exportRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  exportHint: {
+    ...typography.fontFamily.regular,
+    fontSize: typography.sizes.xs,
+    color: colors.light.textSecondary,
   },
 });

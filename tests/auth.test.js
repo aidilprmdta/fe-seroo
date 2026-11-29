@@ -207,6 +207,15 @@ test("ADMIN_PUSAT lands on admin catalog and OWNER_MITRA lands on owner dashboar
     isAllowedRoute(ROUTES.reports, ownerMitraMemberships, { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" }),
     true,
   );
+  // Figma 09 · Laporan siap diekspor: mengikuti guard laporan keuangan.
+  assert.equal(
+    isAllowedRoute(ROUTES.reportExport, ownerMitraMemberships, { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" }),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.reportExport, [{ outletId: "outlet-rumbai", role: "CREW" }], { activeOutletId: "outlet-rumbai", activeRole: "CREW" }),
+    false,
+  );
 });
 
 test("protected route policy blocks login after auth and blocks wrong role screens", () => {
@@ -243,11 +252,20 @@ test("protected route policy blocks login after auth and blocks wrong role scree
     isAllowedRoute(ROUTES.managerAudit, memberships, managerContext),
     true,
   );
+  // Figma "Owner Mitra · Audit Log": owner outlet boleh membaca audit outlet yang sama.
   assert.equal(
     isAllowedRoute(
       ROUTES.managerAudit,
       [{ ...memberships[0], role: "OWNER_MITRA" }],
       { activeOutletId: "outlet-a", activeRole: "OWNER_MITRA" },
+    ),
+    true,
+  );
+  assert.equal(
+    isAllowedRoute(
+      ROUTES.managerAudit,
+      [{ ...memberships[0], role: "CREW" }],
+      { activeOutletId: "outlet-a", activeRole: "CREW" },
     ),
     false,
   );

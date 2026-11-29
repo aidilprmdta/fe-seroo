@@ -1,6 +1,7 @@
 // AccessPendingScreen — pending access approval screen
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useAuth } from '../src/auth/AuthContext';
 import { colors, spacing, typography } from '../src/theme/tokens';
 import ScreenFrame from '../src/components/ScreenFrame';
@@ -12,7 +13,7 @@ export default function AccessPendingScreen() {
     <ScreenFrame>
       <View style={styles.container}>
         <View style={styles.iconContainer}>
-          <Text style={styles.icon}>⏳</Text>
+          <Icon name="hourglass-outline" size={40} />
         </View>
         <Text style={styles.title}>Permintaan akses sedang diproses</Text>
         <Text style={styles.subtitle}>

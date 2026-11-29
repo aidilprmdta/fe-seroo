@@ -1,6 +1,7 @@
 // CrewOrdersScreen — riwayat order + verifikasi QRIS + pembatalan
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
@@ -22,10 +23,10 @@ function formatRupiah(value) {
 }
 
 function statusLabel(order) {
-  if (order.status === 'CANCELLED') return '↩ Dibatalkan';
-  if (order.paymentStatus === 'LUNAS') return '✓ Lunas';
-  if (order.paymentStatus === 'PENDING_RECONCILIATION') return '⏳ Perlu verifikasi';
-  if (order.paymentStatus === 'REFUNDED') return '↩ Refund';
+  if (order.status === 'CANCELLED') return 'Dibatalkan';
+  if (order.paymentStatus === 'LUNAS') return 'Lunas';
+  if (order.paymentStatus === 'PENDING_RECONCILIATION') return 'Perlu verifikasi';
+  if (order.paymentStatus === 'REFUNDED') return 'Refund';
   return order.paymentStatus || '-';
 }
 
@@ -90,7 +91,7 @@ export default function CrewOrdersScreen() {
           </View>
         ) : orders.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📋</Text>}
+            icon={<Icon name="clipboard-outline" size={40} />}
             title="Belum ada pesanan"
             subtitle="Pesanan kamu akan muncul di sini."
           />

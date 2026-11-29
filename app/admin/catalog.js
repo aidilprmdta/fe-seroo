@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Icon from '../../src/components/Icon';
 import {
   ActivityIndicator,
   Image,
@@ -146,7 +147,7 @@ export default function AdminCatalogScreen() {
 
         {/* Brand Control Notice Banner */}
         <View style={styles.brandBanner}>
-          <Text style={styles.brandIcon}>⭐</Text>
+          <Icon name="star-outline" size={22} />
           <View style={{ flex: 1 }}>
             <Text style={styles.brandTitle}>Otoritas Brand Owner / Admin Pusat</Text>
             <Text style={styles.brandSubtitle}>
@@ -463,7 +464,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 8,
     marginRight: spacing.sm,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.light.surfaceMuted,
   },
   productName: {
     ...typography.fontFamily.semibold,
@@ -530,9 +531,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   recipeBtn: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.light.surfaceMuted,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
+    borderColor: colors.light.border,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: 4,
@@ -571,12 +572,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: colors.light.dangerSurface,
   },
   removeRecipeBtnText: {
     fontSize: 11,
     fontWeight: "700",
-    color: colors.danger ?? "#B91C1C",
+    color: colors.light.danger,
   },
   addRecipeBox: {
     backgroundColor: colors.light.surfaceSecondary,
@@ -653,7 +654,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: colors.light.overlay,
     justifyContent: "center",
     alignItems: "center",
     padding: spacing.md,

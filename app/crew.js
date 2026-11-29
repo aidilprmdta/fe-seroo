@@ -1,6 +1,7 @@
 // CrewScreen — Figma 01 · Crew Beranda (HP & Tablet)
 import React, { useCallback, useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { ROUTES } from '../src/auth/routePolicy';
@@ -10,10 +11,10 @@ import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import AppShell from '../src/components/AppShell';
 
 const QUICK = [
-  { title: 'Buat pesanan', desc: 'Mulai POS', icon: '＋', route: ROUTES.crewPos },
-  { title: 'Catat waste', desc: 'Barang terbuang', icon: '↗', route: ROUTES.waste },
-  { title: 'Laporkan kehilangan', desc: 'Periksa Manager', icon: '!', route: ROUTES.lossReports },
-  { title: 'Status stok', desc: 'Tanpa jumlah rinci', icon: '○', route: ROUTES.inventory },
+  { title: 'Buat pesanan', desc: 'Mulai POS', icon: 'add-outline', route: ROUTES.crewPos },
+  { title: 'Catat waste', desc: 'Barang terbuang', icon: 'arrow-up-circle-outline', route: ROUTES.waste },
+  { title: 'Laporkan kehilangan', desc: 'Periksa Manager', icon: 'alert-circle-outline', route: ROUTES.lossReports },
+  { title: 'Status stok', desc: 'Tanpa jumlah rinci', icon: 'cube-outline', route: ROUTES.inventory },
 ];
 
 export default function CrewScreen() {
@@ -95,7 +96,7 @@ export default function CrewScreen() {
             onPress={() => router.push(item.route)}
           >
             <View style={styles.quickIcon}>
-              <Text style={styles.quickIconText}>{item.icon}</Text>
+              <Icon name={item.icon} size={18} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.quickTitle}>{item.title}</Text>

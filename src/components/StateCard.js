@@ -8,7 +8,7 @@ const TONES = {
   empty: { accent: colors.light.maroon, tag: 'EMPTY' },
   error: { accent: colors.light.primary, tag: 'ERROR' },
   validation: { accent: colors.light.primary, tag: 'VALIDATION' },
-  success: { accent: '#55724D', tag: 'SUCCESS' },
+  success: { accent: colors.light.success, tag: 'SUCCESS' },
   action: { accent: colors.light.maroon, tag: 'ACTION' },
 };
 
@@ -133,5 +133,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     marginTop: spacing.sm,
   },
-  successText: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 10, color: '#55724D' },
+  successText: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 10, color: colors.light.success },
 });

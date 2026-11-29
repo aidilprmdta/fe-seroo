@@ -2,6 +2,7 @@
 // Figma: 09 · Owner Mitra · Detail persediaan · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createInventoryApi } from '../src/api/inventory';
@@ -77,7 +78,7 @@ export default function InventoryDetailScreen() {
             <ActivityIndicator size="large" color={colors.light.primary} />
           </View>
         ) : !stock ? (
-          <EmptyState icon={<Text style={styles.icon}>📦</Text>} title="Item tidak ditemukan" subtitle="Kembali ke daftar persediaan untuk memilih item lain." />
+          <EmptyState icon={<Icon name="cube-outline" size={40} />} title="Item tidak ditemukan" subtitle="Kembali ke daftar persediaan untuk memilih item lain." />
         ) : (
           <>
             <Card style={styles.card}>
@@ -111,7 +112,7 @@ export default function InventoryDetailScreen() {
 
             <Text style={styles.sectionTitle}>Riwayat pergerakan</Text>
             {movementRows.length === 0 ? (
-              <EmptyState icon={<Text style={styles.icon}>📦</Text>} title="Belum ada mutasi" subtitle="Pergerakan stok item ini akan muncul di sini." />
+              <EmptyState icon={<Icon name="cube-outline" size={40} />} title="Belum ada mutasi" subtitle="Pergerakan stok item ini akan muncul di sini." />
             ) : (
               movementRows.map((row) => (
                 <ListItem

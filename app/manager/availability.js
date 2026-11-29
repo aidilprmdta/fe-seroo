@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { useResponsive } from '../../src/theme/responsive';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
@@ -145,7 +146,7 @@ export default function ManagerAvailabilityScreen() {
 
         {!outletId ? (
           <EmptyState
-            icon={<Text style={styles.emptyIcon}>🏪</Text>}
+            icon={<Icon name="storefront-outline" size={40} />}
             title="Belum ada outlet terpilih"
             subtitle="Pilih outlet terlebih dahulu pada layar sebelumnya."
           />
@@ -156,7 +157,7 @@ export default function ManagerAvailabilityScreen() {
           </View>
         ) : products.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.emptyIcon}>📋</Text>}
+            icon={<Icon name="clipboard-outline" size={40} />}
             title="Tidak ada menu"
             subtitle="Produk katalog belum tersedia untuk outlet ini."
           />
@@ -344,7 +345,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tabletDotOn: {
-    color: '#FFF',
+    color: colors.light.onPrimary,
   },
   productCard: {
     marginBottom: spacing.md,
@@ -393,6 +394,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   dotOn: {
-    color: '#FFF',
+    color: colors.light.onPrimary,
   },
 });

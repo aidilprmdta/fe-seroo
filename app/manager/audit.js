@@ -78,6 +78,12 @@ function activityTag(log) {
 export default function ManagerAuditScreen() {
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
+  const activeRole =
+    user?.memberships?.find((membership) => membership.outletId === outletId)?.role ||
+    selection?.activeRole;
+  const isOwner = activeRole === "OWNER_MITRA" || activeRole === "OWNER";
+  const navRole = isOwner ? "ownerMitra" : "manager";
+  const roleLabel = activeRole || "Manager";
   const outletLabel =
     (user?.memberships ?? []).find(
       (membership) => membership.outletId === outletId,
@@ -170,9 +176,9 @@ export default function ManagerAuditScreen() {
   };
   return (
     <AppShell
-      navRole="manager"
+      navRole={navRole}
       active="aktivitas"
-      roleLabel="Manager"
+      roleLabel={roleLabel}
       title="Riwayat Aktivitas Outlet"
       subtitle={outletLabel}
       outletLabel={outletLabel}

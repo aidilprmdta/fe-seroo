@@ -2,6 +2,7 @@
 // Figma: 10 · Owner Mitra · Detail insiden waste dan kehilangan · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createWasteApi } from '../src/api/waste';
@@ -98,7 +99,7 @@ export default function WasteDetailScreen() {
             <ActivityIndicator size="large" color={colors.light.primary} />
           </View>
         ) : !record ? (
-          <EmptyState icon={<Text style={styles.icon}>🔎</Text>} title="Insiden tidak ditemukan" subtitle="Kembali ke daftar waste untuk memilih insiden lain." />
+          <EmptyState icon={<Icon name="search-outline" size={40} />} title="Insiden tidak ditemukan" subtitle="Kembali ke daftar waste untuk memilih insiden lain." />
         ) : (
           <>
             <Card style={styles.card}>

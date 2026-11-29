@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import Icon from './Icon';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 import { useResponsive } from '../theme/responsive';
 
@@ -77,7 +78,7 @@ export default function Modal({
                 {title}
               </Text>
               <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={8}>
-                <Text style={styles.closeText}>✕</Text>
+                <Icon name="close" size={20} />
               </TouchableOpacity>
             </View>
           ) : null}

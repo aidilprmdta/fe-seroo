@@ -1,6 +1,7 @@
 // CrewShopeeFoodScreen — Pemesanan dari platform eksternal (ShopeeFood/Grab)
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createCatalogApi } from '../../src/api/catalog';
 import { createOrdersApi } from '../../src/api/orders';
@@ -209,7 +210,7 @@ export default function CrewShopeeFoodScreen() {
         ) : (
           <Card style={styles.successCard}>
             <View style={styles.successIcon}>
-              <Text style={styles.successIconText}>✓</Text>
+              <Icon name="checkmark-circle" size={24} color={colors.light.success} />
             </View>
             <Text style={styles.successTitle}>Pesanan tersimpan</Text>
             <Text style={styles.successSubtitle}>

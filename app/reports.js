@@ -1,7 +1,8 @@
 // ReportsScreen — laporan harian/bulanan + ekspor PDF & Excel asli
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Share, Alert } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
@@ -24,6 +25,7 @@ function formatRupiah(value) {
 
 export default function ReportsScreen() {
   const r = useResponsive();
+  const router = useRouter();
   const { selection, user, apiRequest } = useAuth();
   const activeRole = user?.memberships?.find((m) => m.outletId === selection.activeOutletId)?.role;
   const navRole = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER' ? 'ownerMitra' : 'manager';
@@ -52,7 +54,8 @@ export default function ReportsScreen() {
       const data = mode === 'MONTHLY'
         ? await reportsApi.getMonthlyReport(outletId, monthKey)
         : await reportsApi.getDailyReport(outletId, date);
-      setReport(data);
+      // Backend membungkus report dalam { success, data }; layar memakai isi report.
+      setReport(data?.data || data);
       setReportError(null);
     } catch (err) {
       setReportError(err?.message || 'Laporan gagal dimuat.');
@@ -81,18 +84,17 @@ export default function ReportsScreen() {
         encoding: FileSystem.EncodingType.Base64,
       });
 
-      Alert.alert('Berhasil', `${filename} tersimpan di perangkat.`);
-      try {
-        await Share.share({ title: filename, message: filename, url: uri });
-      } catch {
-        // Share file tidak didukung di semua platform; file tetap tersimpan.
-      }
+      // Figma 09 · Laporan siap diekspor: konfirmasi di layar khusus.
+      router.push({
+        pathname: '/report-export',
+        params: { period: periodLabel, type: mode, kind, filename },
+      });
     } catch (err) {
       setError(err?.message || 'Gagal membuat file laporan.');
     } finally {
       setGenerating(false);
     }
-  }, [report, periodLabel]);
+  }, [report, periodLabel, mode, router]);
 
   useEffect(() => {
     loadReport();
@@ -400,6 +402,13 @@ export default function ReportsScreen() {
             </Card>
 
             <View style={styles.actions}>
+              <BaseButton
+                label="Buka cash flow"
+                onPress={() => router.push('/cash-flow')}
+                fullWidth
+                variant="secondary"
+                size="lg"
+              />
               <BaseButton
                 label="Unduh PDF"
                 onPress={() => handleDownload('pdf')}

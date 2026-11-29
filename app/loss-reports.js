@@ -343,8 +343,8 @@ export default function LossReportsScreen() {
           <Card style={styles.reviewModalCard}>
             <Text style={styles.modalTitle}>
               {reviewAction === 'CONFIRMED'
-                ? '⚠️ Konfirmasi Laporan Kehilangan'
-                : '❌ Tolak Laporan Kehilangan'}
+                ? 'Konfirmasi Laporan Kehilangan'
+                : 'Tolak Laporan Kehilangan'}
             </Text>
             <Text style={styles.modalDescription}>
               {reviewAction === 'CONFIRMED'
@@ -569,13 +569,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryPending: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: colors.light.warningSurface,
   },
   summaryConfirmed: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: colors.light.successSurface,
   },
   summaryRejected: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.light.dangerSurface,
   },
   summaryNumber: {
     fontSize: typography.sizes.xl,
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   itemPillTextActive: {
-    color: '#FFF',
+    color: colors.light.onPrimary,
     fontWeight: '600',
   },
   selectedItemNote: {
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderColor: colors.primary,
     borderWidth: 2,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: colors.light.surfaceSecondary,
   },
   modalTitle: {
     fontSize: typography.sizes.md,
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   reportDetailBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.light.surface,
     padding: spacing.sm,
     borderRadius: radii.sm,
     marginVertical: spacing.sm,
@@ -680,7 +680,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.sm,
     padding: spacing.sm,
-    backgroundColor: '#FFF',
+    backgroundColor: colors.light.surface,
     fontSize: typography.sizes.sm,
     color: colors.text,
     minHeight: 60,
@@ -726,7 +726,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   filterPillTextActive: {
-    color: '#FFF',
+    color: colors.light.onPrimary,
     fontWeight: '600',
   },
   reportCard: {

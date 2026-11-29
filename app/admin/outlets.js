@@ -1,6 +1,7 @@
 // AdminOutletsScreen — Admin Pusat: buat & kelola outlet
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { createAdminApi } from '../../src/api/admin';
 import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -100,7 +101,7 @@ export default function AdminOutletsScreen() {
             <ActivityIndicator size="large" color={colors.light.primary} />
           </View>
         ) : outlets.length === 0 ? (
-          <EmptyState icon={<Text style={styles.icon}>🏪</Text>} title="Belum ada outlet" subtitle="Tambahkan outlet pertama lewat tombol di atas." />
+          <EmptyState icon={<Icon name="storefront-outline" size={40} />} title="Belum ada outlet" subtitle="Tambahkan outlet pertama lewat tombol di atas." />
         ) : (
           outlets.map((outlet) => (
             <Card key={outlet.id} style={styles.outletCard}>

@@ -2,6 +2,7 @@
 // Figma: 13 · Ajukan pembatalan · Tablet · Prototype
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
@@ -144,7 +145,7 @@ export default function CrewCancelRequestScreen() {
           onPress={() => setRecordWaste(!recordWaste)}
         >
           <Text style={[styles.checkText, recordWaste && styles.checkTextActive]}>
-            {recordWaste ? '✓' : '○'} Catat sebagai waste
+            {recordWaste ? <Icon name="checkmark-circle" size={16} /> : <Icon name="ellipse-outline" size={16} />} Catat sebagai waste
           </Text>
         </TouchableOpacity>
       </Card>

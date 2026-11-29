@@ -1,6 +1,7 @@
 // ListItem — row for lists (menus, orders, etc.)
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import Icon from './Icon';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 
 export default function ListItem({
@@ -31,7 +32,7 @@ export default function ListItem({
       {right}
       {showChevron && !disabled && (
         <View style={styles.chevron}>
-          <Text style={styles.chevronIcon}>›</Text>
+          <Icon name="chevron-forward" size={18} />
         </View>
       )}
       {bottomDivider && <View style={styles.divider} />}

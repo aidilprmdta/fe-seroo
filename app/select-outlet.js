@@ -1,11 +1,11 @@
 // SelectOutletScreen — choose outlet from list
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { resolveLandingRoute, getSelectedMembership } from '../src/auth/routePolicy';
-import { OutletsApi } from '../src/api/api';
-import { createApiClient } from '../src/api/api';
+import { OutletsApi, createApiRequestWrapper } from '../src/api/api';
 import ListItem from '../src/components/ListItem';
 import EmptyState from '../src/components/EmptyState';
 import ScreenFrame from '../src/components/ScreenFrame';
@@ -13,7 +13,7 @@ import { colors, spacing, typography, radii } from '../src/theme/tokens';
 
 export default function SelectOutletScreen() {
   const router = useRouter();
-  const { user, selection, selectOutlet, status } = useAuth();
+  const { user, selection, selectOutlet, status, apiRequest } = useAuth();
   const [outlets, setOutlets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,8 +23,7 @@ export default function SelectOutletScreen() {
     setLoading(true);
     setError(null);
     try {
-      const client = createApiClient();
-      const api = new OutletsApi(client);
+      const api = new OutletsApi(createApiRequestWrapper(apiRequest));
       const data = await api.listOutlets();
       const list = Array.isArray(data?.outlets)
         ? data.outlets
@@ -44,7 +43,7 @@ export default function SelectOutletScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [apiRequest]);
 
   useEffect(() => {
     loadOutlets();
@@ -96,7 +95,7 @@ export default function SelectOutletScreen() {
           />
         ) : outlets.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>🏢</Text>}
+            icon={<Icon name="business-outline" size={40} />}
             title="Tidak ada outlet"
             subtitle="Belum ada outlet yang terdaftar untuk akun ini."
             action={
@@ -116,9 +115,9 @@ export default function SelectOutletScreen() {
                 leading={
                   <View style={styles.radio}>
                     {selection?.activeOutletId === outlet.id ? (
-                      <Text style={styles.radioChecked}>●</Text>
+                      <Icon name="radio-button-on" size={16} color={colors.light.primary} />
                     ) : (
-                      <Text style={styles.radioUnchecked}>○</Text>
+                      <Icon name="ellipse-outline" size={16} />
                     )}
                   </View>
                 }

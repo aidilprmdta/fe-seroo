@@ -1,6 +1,7 @@
 // OutletMembersScreen — kelola anggota outlet (Owner Mitra / Admin Pusat)
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOutletAccessApi } from '../../src/api/outlets';
 import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
@@ -136,7 +137,7 @@ export default function OutletMembersScreen() {
           </View>
         ) : members.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>👥</Text>}
+            icon={<Icon name="people-outline" size={40} />}
             title="Belum ada anggota"
             subtitle="Tambahkan staf melalui form di atas."
           />

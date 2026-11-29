@@ -33,6 +33,8 @@ export const ROUTES = {
   stockRequests: "/stock-requests",
   expenses: "/expenses",
   reports: "/reports",
+  reportExport: "/report-export",
+  cashFlow: "/cash-flow",
   closings: "/closings",
   forgotPassword: "/auth/bantuan-reset-password",
   changePassword: "/auth/ganti-password",
@@ -230,6 +232,7 @@ export function isAllowedRoute(pathname, memberships, context) {
   if (
     pathname === ROUTES.expenses ||
     pathname === ROUTES.reports ||
+    pathname === ROUTES.reportExport ||
     pathname === ROUTES.closings ||
     pathname === ROUTES.outletMembers
   ) {
@@ -242,6 +245,20 @@ export function isAllowedRoute(pathname, memberships, context) {
         membership?.role === "OWNER" ||
         membership?.role === "OWNER_MITRA" ||
         membership?.role === "ADMIN_PUSAT") &&
+      membership.role === context?.activeRole
+    );
+  }
+
+  if (pathname === ROUTES.cashFlow) {
+    // Backend cash-flow hanya mengizinkan Manager/Owner (tanpa Admin Pusat).
+    const membership = getSelectedMembership(
+      memberships,
+      context?.activeOutletId,
+    );
+    return (
+      (membership?.role === "MANAGER" ||
+        membership?.role === "OWNER" ||
+        membership?.role === "OWNER_MITRA") &&
       membership.role === context?.activeRole
     );
   }
@@ -272,7 +289,10 @@ export function isAllowedRoute(pathname, memberships, context) {
       context?.activeOutletId,
     );
     return (
-      membership?.role === "MANAGER" && membership.role === context?.activeRole
+      (membership?.role === "MANAGER" ||
+        membership?.role === "OWNER" ||
+        membership?.role === "OWNER_MITRA") &&
+      membership.role === context?.activeRole
     );
   }
 

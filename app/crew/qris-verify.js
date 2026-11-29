@@ -2,6 +2,7 @@
 // Figma: 11 · Status verifikasi QRIS · Tablet · Prototype
 import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
@@ -102,7 +103,7 @@ export default function CrewQrisVerifyScreen() {
           </View>
         ) : orders.length === 0 ? (
           <EmptyState
-            icon={<Text style={styles.icon}>📋</Text>}
+            icon={<Icon name="clipboard-outline" size={40} />}
             title="Belum ada pesanan"
             subtitle="Pesanan yang menunggu verifikasi akan muncul di sini."
           />

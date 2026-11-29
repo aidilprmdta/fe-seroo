@@ -2,6 +2,7 @@
 // Figma: 05 · Owner Mitra · Waste dan kehilangan · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Alert } from 'react-native';
+import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
@@ -186,7 +187,7 @@ export default function WasteScreen() {
             <ActivityIndicator size="large" color={colors.light.primary} />
           </View>
         ) : incidentRows.length === 0 ? (
-          <EmptyState icon={<Text style={styles.icon}>🗑️</Text>} title="Belum ada catatan" subtitle="Waste dan kehilangan akan muncul di sini setelah dicatat." />
+          <EmptyState icon={<Icon name="trash-outline" size={40} />} title="Belum ada catatan" subtitle="Waste dan kehilangan akan muncul di sini setelah dicatat." />
         ) : (
           incidentRows.map((row) => {
             const badge = reviewBadge(row.review);

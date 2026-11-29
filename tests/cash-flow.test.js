@@ -1,0 +1,58 @@
+// cash-flow.test.js — unit test normalisasi respons cash-flow.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { normalizeCashFlow, defaultCashFlowRange } from '../src/reports/cashFlow.js';
+
+test('defaultCashFlowRange menghasilkan rentang inklusif 30 hari', () => {
+  const range = defaultCashFlowRange(new Date('2026-11-29T10:00:00.000Z'), 30);
+  assert.equal(range.endDate, '2026-11-29');
+  assert.equal(range.startDate, '2026-10-31');
+});
+
+test('normalizeCashFlow memakai field numerik backend bila tersedia', () => {
+  const result = normalizeCashFlow({
+    outletId: 'outlet-a',
+    startDate: '2026-11-01',
+    endDate: '2026-11-02',
+    summary: {
+      totalSales: '1.500',
+      totalSalesAmount: 1500,
+      totalExpensesAmount: 200,
+      netCashAmount: 1300,
+      orderCount: 3,
+    },
+    dailyRows: [
+      { day: '2026-11-01', orderCount: 2, totalSales: 1000, totalExpenses: 200, netCash: 800 },
+      { day: '2026-11-02', orderCount: 1, totalSales: 500, totalExpenses: 0, netCash: 500 },
+    ],
+  });
+  assert.equal(result.outletId, 'outlet-a');
+  assert.deepEqual(result.summary, {
+    totalSales: 1500,
+    totalExpenses: 200,
+    netCash: 1300,
+    orderCount: 3,
+  });
+  assert.equal(result.rows.length, 2);
+});
+
+test('normalizeCashFlow fallback menghitung dari baris harian', () => {
+  const result = normalizeCashFlow({
+    report: {
+      dailyRows: [
+        { day: '2026-11-01', orderCount: 2, totalSales: '1000', totalExpenses: '100', netCash: '900' },
+      ],
+      summary: {},
+    },
+  });
+  assert.deepEqual(result.summary, {
+    totalSales: 1000,
+    totalExpenses: 100,
+    netCash: 900,
+    orderCount: 2,
+  });
+
+  const empty = normalizeCashFlow(null);
+  assert.deepEqual(empty.summary, { totalSales: 0, totalExpenses: 0, netCash: 0, orderCount: 0 });
+  assert.deepEqual(empty.rows, []);
+});

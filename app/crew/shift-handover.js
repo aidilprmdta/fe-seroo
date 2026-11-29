@@ -2,6 +2,7 @@
 // Figma: 16 · Crew · Serah terima shift · Tablet · Prototype
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createShiftHandoverApi } from '../../src/shift-handover/api';
 import { createApiRequestWrapper } from '../../src/api/api';
@@ -85,7 +86,7 @@ export default function CrewShiftHandoverScreen() {
       >
         <Card style={styles.successCard}>
           <View style={styles.successIcon}>
-            <Text style={styles.successIconText}>✓</Text>
+            <Icon name="checkmark-circle" size={24} color={colors.light.success} />
           </View>
           <Text style={styles.successTitle}>Permintaan terkirim</Text>
           <Text style={styles.successSubtitle}>

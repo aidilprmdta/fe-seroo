@@ -1,6 +1,7 @@
-// ProfileScreen — user profile & settings
+// ProfileScreen — Profil akun (Figma 07 · Owner Mitra · Profil akun · Tablet)
 import React, { useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
+import Icon from '../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { ROUTES } from '../src/auth/routePolicy';
@@ -8,109 +9,174 @@ import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import Card from '../src/components/Card';
 import ListItem from '../src/components/ListItem';
 import BaseButton from '../src/components/BaseButton';
-import ScreenFrame from '../src/components/ScreenFrame';
+import AppShell from '../src/components/AppShell';
+import {
+  buildProfileRows,
+  profileInitials,
+  roleLabel,
+  rolePermissionNote,
+} from '../src/profile/details';
+
+function DetailRow({ label, value }) {
+  return (
+    <View style={styles.detailRow}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailValue}>{value}</Text>
+    </View>
+  );
+}
 
 export default function ProfileScreen() {
   const { user, logout, selection } = useAuth();
   const router = useRouter();
+  const activeRole =
+    user?.memberships?.find((m) => m.outletId === selection?.activeOutletId)?.role ||
+    selection?.activeRole;
+  const isAdmin = activeRole === 'ADMIN_PUSAT';
+  const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
+  const navRole = isAdmin ? 'ownerPusat' : isOwner ? 'ownerMitra' : activeRole === 'CREW' ? 'crew' : 'manager';
+  const outletLabel =
+    (user?.memberships || []).find((m) => m.outletId === selection?.activeOutletId)?.outletName ||
+    'Outlet';
+  const rows = buildProfileRows({ user, selection });
 
   const handleChangePassword = useCallback(() => {
     router.push(ROUTES.changePassword);
   }, [router]);
 
   const handleLogout = useCallback(() => {
-    logout();
+    Alert.alert('Keluar dari Seroo?', 'Anda akan diminta login kembali.', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
+    ]);
   }, [logout]);
 
   return (
-    <ScreenFrame>
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card style={styles.avatar}>
-          <View style={styles.avatarContent}>
-            <Text style={styles.avatarIcon}>👤</Text>
-          </View>
-        </Card>
+    <AppShell
+      navRole={navRole}
+      active="profil"
+      title="Profil akun"
+      subtitle={roleLabel(activeRole)}
+      roleLabel={roleLabel(activeRole)}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
+      contentStyle={styles.container}
+    >
+      <Card style={styles.identityCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{profileInitials(user?.name)}</Text>
+        </View>
+        <View style={styles.identityBody}>
+          <Text style={styles.identityName}>{user?.name || 'Pengguna'}</Text>
+          <Text style={styles.identityMeta}>{user?.email || '-'}</Text>
+          <Text style={styles.identityMeta}>
+            {roleLabel(activeRole)} · {outletLabel}
+          </Text>
+        </View>
+      </Card>
 
-        <Text style={styles.name}>{user?.name}</Text>
-        <Text style={styles.role}>{selection?.activeRole || '—'}</Text>
-        <Text style={styles.email}>{user?.email}</Text>
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Detail akses</Text>
+        {rows.map((row) => (
+          <DetailRow key={row.key} label={row.label} value={row.value} />
+        ))}
+      </Card>
 
-        <Text style={styles.sectionTitle}>Akun</Text>
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Hak akses</Text>
+        <Text style={styles.cardNote}>{rolePermissionNote(activeRole)}</Text>
+        <BaseButton
+          label="Keluar"
+          onPress={handleLogout}
+          fullWidth
+          variant="danger"
+          size="lg"
+        />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Aksi</Text>
         <ListItem
           title="Ubah Password"
           subtitle="Ganti password saat ini"
-          leading={<Text style={styles.icon}>🔑</Text>}
+          leading={<Icon name="key-outline" size={18} />}
           onPress={handleChangePassword}
         />
-
-        <Text style={styles.sectionTitle}>Outlet</Text>
-        {user?.memberships?.map(m => (
-          <ListItem
-            key={m.outletId}
-            title={m.outletName}
-            subtitle={`Kode: ${m.outletCode} · ${m.role}`}
-            leading={<Text style={styles.icon}>🏢</Text>}
-          />
-        ))}
-
-        <Text style={styles.sectionTitle}>Aksi</Text>
-        <BaseButton
-          label="Logout"
-          onPress={handleLogout}
-          fullWidth
-          variant="secondary"
-          size="lg"
+        <ListItem
+          title="Pusat bantuan"
+          subtitle="FAQ dan panduan akun"
+          leading={<Icon name="help-circle-outline" size={18} />}
+          onPress={() => router.push(ROUTES.helpFaq)}
         />
-      </ScrollView>
-    </ScreenFrame>
+      </Card>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: spacing.lg,
-    gap: spacing.md,
+  container: { gap: spacing.md },
+  identityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
   },
   avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.full,
+    backgroundColor: colors.light.surfaceMuted,
     alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  avatarContent: {
-    width: 100,
-    height: 100,
-    borderRadius: radii.xxl,
-    backgroundColor: colors.light.surfaceSecondary,
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  avatarIcon: {
-    fontSize: 40,
-  },
-  name: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
+  avatarText: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
     fontSize: typography.sizes.xxl,
+    color: colors.light.maroon,
+  },
+  identityBody: { flex: 1, gap: spacing.xs },
+  identityName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.lg,
     color: colors.light.textPrimary,
   },
-  role: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.base,
-    color: colors.light.primary,
-  },
-  email: {
+  identityMeta: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
   },
-  sectionTitle: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
+  card: { gap: spacing.sm },
+  cardTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.base,
+    color: colors.light.textPrimary,
+  },
+  cardNote: {
+    ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
-    marginTop: spacing.lg,
   },
-  icon: {
-    fontSize: 20,
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.light.divider,
+  },
+  detailLabel: {
+    ...typography.fontFamily.regular,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textSecondary,
+  },
+  detailValue: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textPrimary,
+    flex: 1,
+    textAlign: 'right',
   },
 });

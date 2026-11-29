@@ -1,6 +1,7 @@
 // AdminDashboardScreen — Figma 01 · Owner Pusat Ringkasan (HP & Tablet)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { ROUTES } from '../../src/auth/routePolicy';
@@ -18,10 +19,10 @@ import {
 import { createReportApi } from '../../src/reports/api';
 
 const TASKS = [
-  { icon: '▦', title: 'Master menu', desc: 'Produk dan ukuran', route: ROUTES.adminCatalog },
-  { icon: 'Rp', title: 'Harga menu', desc: 'Berlaku dari pusat', route: ROUTES.adminCatalog },
-  { icon: '♙', title: 'Manajemen akun', desc: 'Role dan membership', route: ROUTES.adminAccounts },
-  { icon: '⌖', title: 'Penugasan outlet', desc: 'Owner Mitra, Manager, Crew', route: ROUTES.adminOutlets },
+  { icon: 'grid-outline', title: 'Master menu', desc: 'Produk dan ukuran', route: ROUTES.adminCatalog },
+  { icon: 'cash-outline', title: 'Harga menu', desc: 'Berlaku dari pusat', route: ROUTES.adminCatalog },
+  { icon: 'people-outline', title: 'Manajemen akun', desc: 'Role dan membership', route: ROUTES.adminAccounts },
+  { icon: 'location-outline', title: 'Penugasan outlet', desc: 'Owner Mitra, Manager, Crew', route: ROUTES.adminOutlets },
 ];
 
 function formatRupiah(value) {
@@ -107,7 +108,7 @@ export default function AdminDashboardScreen() {
             {index > 0 ? <View style={styles.divider} /> : null}
             <TouchableOpacity style={styles.taskRow} onPress={() => router.push(task.route)}>
               <View style={styles.taskIcon}>
-                <Text style={styles.taskIconText}>{task.icon}</Text>
+                <Icon name={task.icon} size={18} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.taskTitle}>{task.title}</Text>
@@ -135,7 +136,7 @@ export default function AdminDashboardScreen() {
               onPress={() => setMonthKey(shiftMonth(monthKey, -1))}
               style={styles.monthButton}
             >
-              <Text style={styles.monthButtonText}>‹</Text>
+              <Icon name="chevron-back" size={18} />
             </TouchableOpacity>
             <Text style={styles.monthText}>{monthLabel(monthKey)}</Text>
             <TouchableOpacity
@@ -143,7 +144,7 @@ export default function AdminDashboardScreen() {
               onPress={() => setMonthKey(shiftMonth(monthKey, 1))}
               style={styles.monthButton}
             >
-              <Text style={styles.monthButtonText}>›</Text>
+              <Icon name="chevron-forward" size={18} />
             </TouchableOpacity>
           </View>
         </View>

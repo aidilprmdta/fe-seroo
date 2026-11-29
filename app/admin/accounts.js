@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: spacing.md,
-    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    backgroundColor: colors.light.overlay,
   },
   modalCard: {
     width: "100%",

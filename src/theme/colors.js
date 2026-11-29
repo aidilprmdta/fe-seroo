@@ -59,6 +59,13 @@ export const light = {
   // UI elements
   navBg: '#F0F2F0',
   divider: '#E4E8E5',
+
+  // Komposisi translucent di permukaan brand (sidebar maroon) — bukan warna semantik.
+  onBrandOverlay: 'rgba(255,255,255,0.12)',
+  onBrandOverlayStrong: 'rgba(255,255,255,0.16)',
+  onBrandOverlaySubtle: 'rgba(255,255,255,0.35)',
+  onBrandBorder: 'rgba(255,255,255,0.2)',
+  onBrandShade: 'rgba(0,0,0,0.16)',
 };
 
 // Dark mode
@@ -88,6 +95,11 @@ export const dark = {
   overlay: 'rgba(0, 0, 0, 0.7)',
   navBg: '#1A1D1C',
   divider: '#3A403D',
+  onBrandOverlay: 'rgba(255,255,255,0.12)',
+  onBrandOverlayStrong: 'rgba(255,255,255,0.16)',
+  onBrandOverlaySubtle: 'rgba(255,255,255,0.35)',
+  onBrandBorder: 'rgba(255,255,255,0.2)',
+  onBrandShade: 'rgba(0,0,0,0.16)',
 };
 
 // Export combined object for backward compatibility

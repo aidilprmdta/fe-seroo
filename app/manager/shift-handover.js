@@ -2,6 +2,7 @@
 // Figma: 17 · Manager · Terima serah terima · Tablet · Prototype
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable, Alert } from 'react-native';
+import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createShiftHandoverApi } from '../../src/shift-handover/api';
 import { createApiRequestWrapper } from '../../src/api/api';
@@ -102,7 +103,7 @@ export default function ManagerShiftHandoverScreen() {
       >
         <Card style={styles.successCard}>
           <View style={styles.successIcon}>
-            <Text style={styles.successIconText}>✓</Text>
+            <Icon name="checkmark-circle" size={24} color={colors.light.success} />
           </View>
           <Text style={styles.successTitle}>Konfirmasi diterima</Text>
           <Text style={styles.successSubtitle}>
@@ -208,7 +209,7 @@ export default function ManagerShiftHandoverScreen() {
                 style={styles.checkRow}
               >
                 <View style={[styles.checkBox, checks[item.key] && styles.checkBoxOn]}>
-                  {checks[item.key] ? <Text style={styles.checkMark}>✓</Text> : null}
+                  {checks[item.key] ? <Icon name="checkmark" size={14} color={colors.light.onPrimary} /> : null}
                 </View>
                 <Text style={styles.checkLabel}>{item.label}</Text>
               </Pressable>
