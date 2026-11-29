@@ -88,7 +88,7 @@ export default function AdminAuditScreen() {
 
         {loading ? (
           <StateCard title="Memuat data" tone="loading" description="Menyiapkan riwayat aktivitas outlet." />
-        ) : visible.length === 0 ? (
+        ) : error ? null : visible.length === 0 ? (
           <StateCard
             title="Belum ada aktivitas"
             tone="empty"

@@ -50,7 +50,7 @@ Base path: `/api/v1/auth`. Semua body menggunakan JSON.
 - Nilai session/refresh expiry mengikuti role policy; refresh tidak boleh melewati absolute expiry Crew 12 jam. Batas Manager/Owner 15 menit setelah app ditinggalkan, idle timeout, dan revocation harus diperhitungkan backend.
 - Refresh token selalu dirotasi dan hanya hash yang disimpan di backend.
 - Batas active session target: Crew 1, Manager 2, Owner 2. Penanganan ketika batas penuh dan akun dengan role campuran belum ditentukan.
-- Auto-lock aplikasi setelah 10 menit tidak aktif untuk semua role. Server idle timeout 30 menit sejak aktivitas terautentikasi terakhir.
+- Auto-lock aplikasi setelah 5 menit tidak aktif untuk semua role. Server idle timeout 30 menit sejak aktivitas terautentikasi terakhir.
 - Crew memiliki absolute session lifetime 12 jam dan refresh tidak memperpanjangnya. Session Manager/Owner dipertahankan maksimal 15 menit setelah aplikasi ditinggalkan; definisi lifecycle, mekanisme deteksi server, dan perilaku login ulang masih perlu dikunci.
 - Setiap refresh menerbitkan refresh token baru; token sebelumnya langsung tidak berlaku. Rotasi backend berjalan dalam transaksi database.
 - Reuse/replay mencabut seluruh session perangkat terkait. Mobile melakukan single-flight refresh dan tidak menyimpan password.
@@ -198,10 +198,13 @@ Semua endpoint berikut memerlukan session aktif dan membership `ADMIN_PUSAT` yan
 | Method | Path | Perilaku |
 |---|---|---|
 | GET | `/api/v1/admin/accounts?page=1&pageSize=50` | Daftar akun berhalaman dengan nama, email, status, role, dan outlet |
-| GET | `/api/v1/admin/outlets` | Daftar outlet aktif untuk penetapan akun |
+| GET | `/api/v1/admin/outlets` | Daftar outlet aktif untuk penetapan akun; `?includeInactive=true` mengembalikan semua outlet (dipakai layar Manajemen Outlet) |
 | POST | `/api/v1/admin/accounts` | Membuat Owner Mitra, Manager, atau Crew dengan satu membership outlet aktif |
 | PATCH | `/api/v1/admin/accounts/:userId/status` | Mengubah status menggunakan `{ "isActive": boolean }` |
 | POST | `/api/v1/admin/accounts/:userId/reset-password` | Reset password role Owner Mitra, Manager, atau Crew; mencabut semua session; mewajibkan perubahan password |
+| POST | `/api/v1/admin/outlets` | Membuat outlet baru (`code`, `name`, `address`); kode unik; tercatat `OUTLET_CREATED` |
+| PATCH | `/api/v1/admin/outlets/:outletId` | Mengubah `name`, `address`, atau `isActive`; tercatat `OUTLET_UPDATED` / `OUTLET_DEACTIVATED` |
+| GET | `/api/v1/admin/audit-logs?page=1&pageSize=50` | Audit log seluruh outlet untuk `ADMIN_PUSAT`, termasuk `action`, `resourceType`, dan `outletId` opsional |
 
 Body pembuatan akun:
 

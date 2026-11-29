@@ -272,30 +272,27 @@ export function createApiClient({ baseUrl = BASE_URL } = {}) {
   return client;
 }
 
-// Convert a request function (with built-in auto-refresh token) into
-// the object shape expected by the API modules (createOrdersApi,
-// createInventoryApi, createReportsApi, LossReportsApi, etc.).
+// Convert the session request function (with built-in auto-refresh token) into
+// the shape expected by the API modules (createOrdersApi, createInventoryApi,
+// createReportsApi, LossReportsApi, etc.).
+// Contract mirrors createApiClient: paths are relative to the API root and the
+// full `{ success, data }` envelope is returned, because screens unwrap `.data`.
 export function createApiRequestWrapper(apiRequest) {
-  return {
-    async get(path, options = {}) {
-      return apiRequest(path, { ...options, method: 'GET' });
-    },
-    async post(path, body = null, options = {}) {
-      return apiRequest(
-        path,
-        { ...options, method: 'POST', body: body !== null ? JSON.stringify(body) : null },
-      );
-    },
-    async patch(path, body = null, options = {}) {
-      return apiRequest(
-        path,
-        { ...options, method: 'PATCH', body: body !== null ? JSON.stringify(body) : null },
-      );
-    },
-    async del(path, options = {}) {
-      return apiRequest(path, { ...options, method: 'DELETE' });
-    },
+  const request = async (path, options = {}) => {
+    const fullPath = path.startsWith('/api/v1') ? path : `/api/v1${path}`;
+    const data = await apiRequest(fullPath, options);
+    return { success: true, data };
   };
+
+  request.get = (path, options = {}) => request(path, { ...options, method: 'GET' });
+  request.post = (path, body = null, options = {}) =>
+    request(path, { ...options, method: 'POST', body: body !== null ? JSON.stringify(body) : null });
+  request.patch = (path, body = null, options = {}) =>
+    request(path, { ...options, method: 'PATCH', body: body !== null ? JSON.stringify(body) : null });
+  request.del = (path, options = {}) => request(path, { ...options, method: 'DELETE' });
+  request.delete = request.del;
+
+  return request;
 }
 
 // Auth API

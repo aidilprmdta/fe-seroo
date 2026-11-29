@@ -54,7 +54,7 @@ Manajemen akun hanya tersedia dari menu Admin Pusat. Password awal dimasukkan pa
 
 ### Session lifecycle and connection state
 
-- Semua role auto-lock setelah 10 menit tidak ada interaksi. Screen terkunci tidak boleh menampilkan data privat/aksi; metode membuka kunci (login ulang, PIN, biometrik) masih menunggu keputusan.
+- Semua role auto-lock setelah 5 menit tidak ada interaksi. Screen terkunci tidak boleh menampilkan data privat/aksi; metode membuka kunci (login ulang, PIN, biometrik) masih menunggu keputusan.
 - Server idle timeout 30 menit berlaku walaupun auto-lock UI sudah berjalan.
 - Batas session target: Crew 1 active session dan 12 jam absolute lifetime; Manager/Owner masing-masing maksimal 2 active sessions dan session dipertahankan maksimal 15 menit setelah app ditinggalkan. Pesan ketika batas tercapai, definisi app abandonment, dan perilaku re-auth perlu kontrak final.
 - Kebijakan session tersebut belum ditegakkan oleh backend saat ini; flow ini adalah target, bukan klaim implementasi.

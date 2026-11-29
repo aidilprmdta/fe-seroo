@@ -3,7 +3,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { createAdminApi } from '../../src/api/admin';
-import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
+import { createApiRequestWrapper } from '../../src/api/api';
 import { useAuth } from '../../src/auth/AuthContext';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import { useResponsive } from '../../src/theme/responsive';
@@ -31,7 +31,7 @@ export default function AdminOutletsScreen() {
   const loadOutlets = useCallback(async () => {
     try {
       const api = createAdminApi({ request: createApiRequestWrapper(apiRequest) });
-      const data = await api.listOutlets();
+      const data = await api.listOutlets({ includeInactive: 'true' });
       setOutlets(data?.data?.outlets || []);
       setError(null);
     } catch (err) {
@@ -100,7 +100,7 @@ export default function AdminOutletsScreen() {
           <View style={styles.loading}>
             <ActivityIndicator size="large" color={colors.light.primary} />
           </View>
-        ) : outlets.length === 0 ? (
+        ) : error ? null : outlets.length === 0 ? (
           <EmptyState icon={<Icon name="storefront-outline" size={40} />} title="Belum ada outlet" subtitle="Tambahkan outlet pertama lewat tombol di atas." />
         ) : (
           outlets.map((outlet) => (

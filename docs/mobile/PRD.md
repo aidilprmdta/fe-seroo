@@ -96,7 +96,7 @@ Catatan: aturan final untuk detail riwayat Crew dan visibilitas waste oleh Owner
 - Aplikasi menampilkan role dan outlet aktif agar pengguna sadar konteks data yang sedang dibuka.
 - Logout menghapus sesi/token lokal sesuai mekanisme autentikasi backend.
 - Access JWT memiliki TTL 15 menit; refresh token opaque dirotasi dan disimpan sebagai hash di backend. Jumlah active session maksimal: Crew 1, Manager/Owner 2.
-- Auto-lock terjadi setelah 10 menit tidak aktif untuk semua role. Server idle timeout 30 menit. Batas Crew adalah absolute 12 jam; Manager/Owner dipertahankan maksimal 15 menit setelah aplikasi ditinggalkan, lalu memerlukan pemulihan/re-auth sesuai kontrak final.
+- Auto-lock terjadi setelah 5 menit tidak aktif untuk semua role. Server idle timeout 30 menit. Batas Crew adalah absolute 12 jam; Manager/Owner dipertahankan maksimal 15 menit setelah aplikasi ditinggalkan, lalu memerlukan pemulihan/re-auth sesuai kontrak final.
 - Setiap user memiliki session dan aktivitas yang dapat diaudit; mobile tidak memasukkan token/password ke SQLite atau antrean sinkronisasi.
 - Admin Pusat dapat mereset password akun Owner Mitra, Manager, dan Crew melalui konfirmasi pada Manajemen Akun. Password sementara hanya ditampilkan sekali, lalu wajib diganti sebelum dashboard atau fitur operasional dapat digunakan.
 - Setiap pengguna dapat mengganti password sendiri dari Profil setelah mengisi password lama dan password baru. Backend menyimpan hash Argon2id dan mencabut session lain.

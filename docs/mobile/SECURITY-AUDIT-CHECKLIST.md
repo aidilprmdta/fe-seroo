@@ -14,7 +14,7 @@ Checklist ini untuk static review dan pengujian terbatas dengan izin. Audit mobi
 - [ ] Logout menghapus session lokal.
 - [ ] Expired/invalid token ditangani tanpa loop atau layar bocor.
 - [ ] Tidak ada akses ke screen protected setelah logout.
-- [ ] Auto-lock 10 menit berlaku pada semua role dan tidak hanya menutup satu screen sementara.
+- [ ] Auto-lock 5 menit berlaku pada semua role dan tidak hanya menutup satu screen sementara.
 - [ ] Crew session dibatasi maksimal 1 dan absolute 12 jam; Manager/Owner maksimal 2 serta retention app-abandon 15 menit; server idle timeout 30 menit. Verifikasi enforce di backend, bukan hanya timer client.
 - [ ] Setiap Crew/Manager/Owner memakai akun pribadi; MVP provisioning tidak memberi jalur self-signup.
 

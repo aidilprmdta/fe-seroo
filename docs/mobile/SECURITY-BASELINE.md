@@ -30,7 +30,7 @@ Dokumen ini menetapkan kontrol keamanan minimum untuk aplikasi React Native + Ex
 - Tangani token expired/401 secara konsisten; hindari loop refresh tanpa batas.
 - Jangan log token, password, response sensitif, atau header Authorization.
 - Gunakan akun pribadi; akun bersama/public registration tidak diperbolehkan. Pada MVP hanya Administrator yang membuat akun.
-- Session policy yang sudah diimplementasikan: Crew maksimal 1 active session, Manager/Owner maksimal 2, Crew absolute 12 jam, server idle timeout 30 menit, dan refresh token rotation/hash-at-rest. Auto-lock UI 10 menit juga tersedia. Retensi Manager/Owner maksimal 15 menit setelah app ditinggalkan masih membutuhkan sinyal lifecycle/heartbeat dan keputusan kontrak server.
+- Session policy yang sudah diimplementasikan: Crew maksimal 1 active session, Manager/Owner maksimal 2, Crew absolute 12 jam, server idle timeout 30 menit, dan refresh token rotation/hash-at-rest. Auto-lock UI 5 menit juga tersedia. Retensi Manager/Owner maksimal 15 menit setelah app ditinggalkan masih membutuhkan sinyal lifecycle/heartbeat dan keputusan kontrak server.
 
 ### Authorization and outlet isolation
 

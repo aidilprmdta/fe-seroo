@@ -9,6 +9,7 @@ import {
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
+  Modal as RNModal,
   Platform,
 } from 'react-native';
 import Icon from './Icon';
@@ -57,51 +58,55 @@ export default function Modal({
   });
 
   return (
-    <Animated.View
-      pointerEvents={visible ? 'auto' : 'none'}
-      style={[styles.overlay, { opacity: progress }]}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
+    // RNModal merender di luar ScrollView AppShell; tanpa ini sheet ikut
+    // terdorong konten dan terpotong bottom nav.
+    <RNModal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Animated.View
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[styles.overlay, { opacity: progress }]}
       >
-        <Animated.View
-          style={[
-            styles.modal,
-            { width: sheetWidth, maxHeight: sheetMaxHeight },
-            { transform: [{ translateY: sheetOffset }] },
-          ]}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardView}
         >
-          {title ? (
-            <View style={styles.header}>
-              <Text style={[styles.title, { fontSize: r.titleSize - 2 }]} numberOfLines={1}>
-                {title}
-              </Text>
-              <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={8}>
-                <Icon name="close" size={20} />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={2}>
-              {subtitle}
-            </Text>
-          ) : null}
-
-          <ScrollView
-            style={styles.content}
-            contentContainerStyle={styles.contentInner}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator
+          <Animated.View
+            style={[
+              styles.modal,
+              { width: sheetWidth, maxHeight: sheetMaxHeight },
+              { transform: [{ translateY: sheetOffset }] },
+            ]}
           >
-            {children}
-          </ScrollView>
+            {title ? (
+              <View style={styles.header}>
+                <Text style={[styles.title, { fontSize: r.titleSize - 2 }]} numberOfLines={1}>
+                  {title}
+                </Text>
+                <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={8}>
+                  <Icon name="close" size={20} />
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Animated.View>
+            {subtitle ? (
+              <Text style={styles.subtitle} numberOfLines={2}>
+                {subtitle}
+              </Text>
+            ) : null}
+
+            <ScrollView
+              style={styles.content}
+              contentContainerStyle={styles.contentInner}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+            >
+              {children}
+            </ScrollView>
+
+            {footer ? <View style={styles.footer}>{footer}</View> : null}
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Animated.View>
+    </RNModal>
   );
 }
 

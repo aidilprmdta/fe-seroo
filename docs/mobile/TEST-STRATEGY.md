@@ -38,7 +38,7 @@ Untuk POS/waste offline, uji queue SQLite: durabilitas setelah app restart, ID/p
 | Area | Skenario minimum | Expected |
 |---|---|---|
 | Login | kredensial salah/benar, sesi expired, logout | feedback benar, protected screen tertutup |
-| Session | max 1 Crew / max 2 Manager-Owner, auto-lock 10 menit, idle timeout 30 menit, Crew absolute 12 jam, Manager/Owner app-abandon 15 menit | server/client state sesuai kontrak; tidak ada session melewati batas |
+| Session | max 1 Crew / max 2 Manager-Owner, auto-lock 5 menit, idle timeout 30 menit, Crew absolute 12 jam, Manager/Owner app-abandon 15 menit | server/client state sesuai kontrak; tidak ada session melewati batas |
 | POS online | tambah item, varian, topping, qty, submit ganda | total sesuai server, tidak ada duplicate order |
 | POS offline | enqueue, app restart, repeated sync/timeout | same `clientTransactionId` dan payload; queued berbeda dari server success |
 | QRIS offline | catat tanpa jaringan | `PENDING_RECONCILIATION`; tidak dianggap lunas/verified |

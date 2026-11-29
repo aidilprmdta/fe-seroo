@@ -8,8 +8,10 @@ export function createAdminApi({ request }) {
       const data = await request.get(path);
       return data;
     },
-    async listOutlets() {
-      const data = await request.get('/admin/outlets');
+    async listOutlets(params = {}) {
+      const query = new URLSearchParams(params).toString();
+      const path = query ? `/admin/outlets?${query}` : `/admin/outlets`;
+      const data = await request.get(path);
       return data;
     },
     async createAccount(data) {

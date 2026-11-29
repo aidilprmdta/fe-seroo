@@ -99,7 +99,7 @@ Penting: jangan membuat file/folder route kosong hanya untuk meniru struktur. Ta
 - Bila backend mengembalikan 401, tangani sesi kedaluwarsa secara konsisten.
 - Bila backend mengembalikan 403, tampilkan akses ditolak dan jangan mencoba membuka data melalui endpoint lain.
 - Akun Crew/Manager/Owner bersifat individual; hanya Administrator membuat akun pada MVP. Rencana Manager mengelola akun Crew dibatasi outlet dan permission backend, dan bukan fitur aktif sampai API tersedia.
-- Tampilkan active-session cap, auto-lock 10 menit, server idle timeout 30 menit, Crew absolute 12 jam, serta Manager/Owner retention maksimal 15 menit setelah app ditinggalkan sesuai kontrak final. Jangan menganggap timer client sebagai pengganti server enforcement.
+- Tampilkan active-session cap, auto-lock 5 menit, server idle timeout 30 menit, Crew absolute 12 jam, serta Manager/Owner retention maksimal 15 menit setelah app ditinggalkan sesuai kontrak final. Jangan menganggap timer client sebagai pengganti server enforcement.
 
 ## 5. API client
 

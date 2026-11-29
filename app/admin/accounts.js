@@ -90,11 +90,11 @@ export default function AdminAccountsScreen() {
       setAccounts(accountData.accounts);
       setHasNextPage(accountData.hasNextPage);
       setPage(1);
-      setOutlets(outletData.outlets);
+      setOutlets(outletData.outlets.filter((outlet) => outlet.isActive !== false));
       setOutletId((current) =>
-        outletData.outlets.some((outlet) => outlet.id === current)
+        outletData.outlets.some((outlet) => outlet.id === current && outlet.isActive !== false)
           ? current
-          : outletData.outlets[0]?.id ?? "",
+          : outletData.outlets.find((outlet) => outlet.isActive !== false)?.id ?? "",
       );
     } catch (loadError) {
       setError(loadError.message || "Gagal memuat data akun.");
