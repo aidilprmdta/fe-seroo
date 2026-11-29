@@ -181,10 +181,12 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
   },
-  rowActions: { flexDirection: 'row', gap: spacing.sm },
+  rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   action: {
     flex: 1,
+    minWidth: '45%',
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
     borderRadius: radii.sm,
     backgroundColor: colors.light.surfaceSecondary,
     alignItems: 'center',

@@ -28,7 +28,7 @@ function uuidv4() {
 function statusLabel(status) {
   if (status === 'PENDING') return 'Menunggu';
   if (status === 'APPROVED') return 'Disetujui';
-  if (status === 'REJECTED') return '✗ Ditolak';
+  if (status === 'REJECTED') return 'Ditolak';
   return 'Selesai';
 }
 

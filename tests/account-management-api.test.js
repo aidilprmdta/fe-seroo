@@ -101,3 +101,39 @@ test("Admin account API rejects malformed server responses", async () => {
       error.code === "INVALID_RESPONSE",
   );
 });
+
+test("Admin account API supports updating account details and outlet memberships", async () => {
+  const requests = [];
+  const api = createAdminAccountApi({
+    async request(path, options) {
+      requests.push({ path, options });
+      return {
+        account: {
+          id: "user-1",
+          name: "Crew Updated",
+          email: "crew-new@seroo.id",
+          isActive: true,
+          memberships: [
+            { role: "CREW", outlet: { id: "outlet-a", name: "Rumbai", code: "RMB", isActive: true } },
+            { role: "MANAGER", outlet: { id: "outlet-b", name: "Panam", code: "PNM", isActive: true } },
+          ],
+        },
+      };
+    },
+  });
+
+  const payload = {
+    name: "Crew Updated",
+    email: "crew-new@seroo.id",
+    memberships: [
+      { outletId: "outlet-a", role: "CREW" },
+      { outletId: "outlet-b", role: "MANAGER" },
+    ],
+  };
+
+  const result = await api.updateAccount("user/1", payload);
+  assert.equal(requests[0].path, "/api/v1/admin/accounts/user%2F1");
+  assert.equal(requests[0].options.method, "PATCH");
+  assert.deepEqual(requests[0].options.body, payload);
+  assert.equal(result.account.memberships.length, 2);
+});

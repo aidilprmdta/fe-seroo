@@ -144,10 +144,9 @@ export default function WasteScreen() {
       outletLabel={outletId || 'Outlet'}
       scopeLabel={outletId || 'Outlet'}
       contentStyle={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadIncidents(); }} />}
     >
-      <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadIncidents(); }} />}
-      >
+      <View style={styles.innerContent}>
         {error && <Notice message={error} type="error" />}
 
         <View style={styles.kpiRow}>
@@ -216,13 +215,14 @@ export default function WasteScreen() {
             );
           })
         )}
-      </ScrollView>
+      </View>
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md },
+  innerContent: { gap: spacing.md },
   header: { gap: spacing.sm },
   title: {
     ...typography.fontFamily.medium,
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
     color: colors.light.textSecondary,
   },
   formCard: { gap: spacing.md },
-  kpiRow: { flexDirection: 'row', gap: spacing.sm },
-  kpiCard: { flex: 1, gap: spacing.xs, padding: spacing.md },
+  kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  kpiCard: { flex: 1, minWidth: 96, gap: spacing.xs, padding: spacing.md },
   kpiLabel: {
     ...typography.fontFamily.medium,
     fontSize: typography.sizes.xs,

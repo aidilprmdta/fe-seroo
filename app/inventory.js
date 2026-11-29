@@ -246,17 +246,20 @@ export default function InventoryScreen() {
 
           <Text style={styles.modalLabel}>Item Stok</Text>
           <View style={styles.itemChips}>
-            {stocks.slice(0, 12).map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.chip, inventoryItemId === item.id && styles.chipActive]}
-                onPress={() => setInventoryItemId(item.id)}
-              >
-                <Text style={[styles.chipText, inventoryItemId === item.id && styles.chipTextActive]}>
-                  {item.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {stocks.slice(0, 12).map((item, idx) => {
+              const itemId = item.inventoryItemId ?? item.id ?? `inv-${idx}`;
+              return (
+                <TouchableOpacity
+                  key={itemId}
+                  style={[styles.chip, inventoryItemId === itemId && styles.chipActive]}
+                  onPress={() => setInventoryItemId(itemId)}
+                >
+                  <Text style={[styles.chipText, inventoryItemId === itemId && styles.chipTextActive]}>
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
           <Input
             label="Atau masukkan ID item"

@@ -8,7 +8,8 @@ import { useAuth } from '../src/auth/AuthContext';
 import { createClosingsApi } from '../src/api/closings';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
-import { createReportPdf, createReportXlsx, bytesToBase64 } from '../src/lib/reportFiles';
+import { createReportPdf, createReportXlsx } from '../src/lib/reportFiles';
+import { downloadExportFile, mimeTypeForKind } from '../src/lib/exportStorage';
 import { closingExportQuery } from '../src/lib/closingExport';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import Card from '../src/components/Card';
@@ -248,14 +249,19 @@ export default function ClosingsScreen() {
           ? createReportPdf(report, query.periodKey)
           : createReportXlsx(report, query.periodKey);
         const extension = kind === 'pdf' ? 'pdf' : 'xlsx';
-        const directory = FileSystem.cacheDirectory;
-        if (!directory) throw new Error('Direktori cache tidak tersedia.');
         const filename = `${query.filenameBase}.${extension}`;
-        const uri = `${directory}${filename}`;
-        await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        Alert.alert('Berhasil', `${filename} tersimpan di perangkat.`);
+        const result = await downloadExportFile(
+          FileSystem,
+          filename,
+          bytes,
+          mimeTypeForKind(kind),
+        );
+        Alert.alert(
+          result.savedToDevice ? 'Berhasil Diunduh' : 'Tersimpan di Cache',
+          result.savedToDevice
+            ? `${filename} berhasil disimpan ke folder perangkat Anda.`
+            : `${filename} tersimpan di cache aplikasi.`,
+        );
         try {
           await Share.share({ title: filename, message: filename, url: uri });
         } catch {
@@ -303,10 +309,9 @@ export default function ClosingsScreen() {
       outletLabel={selection.activeOutletId || 'Outlet'}
       scopeLabel={selection.activeOutletId || 'Outlet'}
       contentStyle={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadClosings} />}
     >
-      <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadClosings} />}
-      >
+      <View style={styles.innerContent}>
         {error && <Notice message={error} type="error" />}
 
         {closings[0] &&
@@ -340,16 +345,26 @@ export default function ClosingsScreen() {
             style={[styles.modeBtn, mode === 'cash' && styles.modeBtnActive]}
             onPress={() => setMode('cash')}
           >
+            <Icon
+              name="cash-outline"
+              size={14}
+              color={mode === 'cash' ? colors.light.onPrimary : colors.light.textSecondary}
+            />
             <Text style={[styles.modeText, mode === 'cash' && styles.modeTextActive]}>
-              <Icon name="cash-outline" size={14} /> Pembukaan Kas
+              Pembukaan Kas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.modeBtn, mode === 'actual' && styles.modeBtnActive]}
             onPress={() => setMode('actual')}
           >
+            <Icon
+              name="wallet-outline"
+              size={14}
+              color={mode === 'actual' ? colors.light.onPrimary : colors.light.textSecondary}
+            />
             <Text style={[styles.modeText, mode === 'actual' && styles.modeTextActive]}>
-              <Icon name="wallet-outline" size={14} /> Rekonsiliasi Kas
+              Rekonsiliasi Kas
             </Text>
           </TouchableOpacity>
         </View>
@@ -527,7 +542,7 @@ export default function ClosingsScreen() {
             </Text>
           </Card>
         )}
-      </ScrollView>
+      </View>
 
       <Modal
         visible={!!reopenTarget}
@@ -607,6 +622,9 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  innerContent: {
+    gap: spacing.md,
+  },
   cashActionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -634,7 +652,12 @@ const styles = StyleSheet.create({
   },
   modeBtn: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.light.border,

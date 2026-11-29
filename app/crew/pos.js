@@ -474,7 +474,7 @@ export default function CrewPOSScreen() {
       contentStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefreshCatalog} />}
     >
-      <View>
+      <View style={styles.innerContent}>
         {!online && (
           <OfflineBanner detail="Aplikasi berjalan offline. Pesanan tunai disimpan di SQLite lokal dan dikirim saat online kembali." />
         )}
@@ -909,6 +909,7 @@ export default function CrewPOSScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md },
+  innerContent: { gap: spacing.md },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   text: { ...typography.fontFamily.regular, fontSize: typography.sizes.base, color: colors.light.textSecondary },
   header: { gap: spacing.sm, justifyContent: 'center' },
@@ -936,7 +937,7 @@ const styles = StyleSheet.create({
   cartTotalLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textSecondary },
   cartTotalValue: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.lg, color: colors.light.textPrimary },
   productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  productCard: { flex: 1, minWidth: 150, marginTop: spacing.sm, padding: spacing.sm },
+  productCard: { flex: 1, minWidth: 150, marginTop: spacing.sm, padding: spacing.sm, gap: spacing.xs },
   posProductImage: {
     width: '100%',
     height: 90,

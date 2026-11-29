@@ -49,6 +49,18 @@ export function createAdminAccountApi({ request }) {
       return data;
     },
 
+    async updateAccount(userId, payload) {
+      const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}`;
+      const data = await request(path, {
+        method: "PATCH",
+        body: payload,
+      });
+      if (!data || !data.account) {
+        throw invalidResponse();
+      }
+      return data;
+    },
+
     async setAccountActive(userId, isActive) {
       const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}/status`;
       const data = await request(path, {

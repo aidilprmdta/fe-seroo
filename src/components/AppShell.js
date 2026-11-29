@@ -116,7 +116,8 @@ export default function AppShell({
   const isTablet = width >= 768;
   const items = NAV[navRole]?.[isTablet ? 'tablet' : 'phone'] || [];
   const roleInitials = (roleLabel || navRole || 'SR')
-    .split(/\s+/)
+    .split(/[\s_]+/)
+    .filter(Boolean)
     .map((word) => word[0])
     .join('')
     .slice(0, 2)
@@ -277,7 +278,7 @@ export default function AppShell({
         <FadeIn style={styles.phoneRoot}>
           <ScrollView
             style={styles.phoneScroll}
-            contentContainerStyle={[styles.phoneContent, contentStyle]}
+            contentContainerStyle={[styles.phoneContent, contentStyle, styles.phoneContentBottom]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             refreshControl={refreshControl}
@@ -352,7 +353,8 @@ const styles = StyleSheet.create({
   },
   phoneRoot: { flex: 1, backgroundColor: colors.light.background },
   phoneScroll: { flex: 1 },
-  phoneContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 90 },
+  phoneContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 104 },
+  phoneContentBottom: { paddingBottom: 104 },
   phoneHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   phoneBrand: { flex: 1 },
   phoneBrandTop: {

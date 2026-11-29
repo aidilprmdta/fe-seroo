@@ -209,7 +209,7 @@ export default function CrewQrisVerifyScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg },
-  scrollContent: { paddingBottom: spacing.lg },
+  scrollContent: { paddingBottom: spacing.lg, gap: spacing.md },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   text: { color: colors.light.textSecondary },
   icon: { fontSize: 40 },

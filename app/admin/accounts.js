@@ -79,6 +79,15 @@ export default function AdminAccountsScreen() {
   const [outletId, setOutletId] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [editTarget, setEditTarget] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editMemberships, setEditMemberships] = useState([]);
+  const [newOutletId, setNewOutletId] = useState("");
+  const [newOutletRole, setNewOutletRole] = useState("CREW");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState(null);
+
   const loadInitial = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -244,6 +253,120 @@ export default function AdminAccountsScreen() {
     setShowCreateForm(true);
   };
 
+  const beginEdit = (account) => {
+    setError(null);
+    setSuccess(null);
+    setEditError(null);
+    const mappedMemberships = (account.memberships ?? []).map((m) => ({
+      outletId: m.outlet.id,
+      outletName: m.outlet.name,
+      outletCode: m.outlet.code,
+      role: m.role,
+    }));
+    const assignedIds = new Set(mappedMemberships.map((m) => m.outletId));
+    const firstAvailable = outlets.find((o) => !assignedIds.has(o.id))?.id ?? "";
+    setEditTarget(account);
+    setEditName(account.name);
+    setEditEmail(account.email);
+    setEditMemberships(mappedMemberships);
+    setNewOutletId(firstAvailable);
+    setNewOutletRole("CREW");
+  };
+
+  const closeEditForm = () => {
+    setEditTarget(null);
+    setEditError(null);
+  };
+
+  const handleChangeEditRole = (targetOutletId, nextRole) => {
+    setEditMemberships((current) =>
+      current.map((m) =>
+        m.outletId === targetOutletId ? { ...m, role: nextRole } : m,
+      ),
+    );
+  };
+
+  const handleRemoveEditOutlet = (targetOutletId) => {
+    setEditMemberships((current) => {
+      if (current.length <= 1) return current;
+      const next = current.filter((m) => m.outletId !== targetOutletId);
+      const assignedIds = new Set(next.map((m) => m.outletId));
+      if (!newOutletId || assignedIds.has(newOutletId)) {
+        setNewOutletId(outlets.find((o) => !assignedIds.has(o.id))?.id ?? "");
+      }
+      return next;
+    });
+  };
+
+  const handleAddEditOutlet = () => {
+    setEditError(null);
+    if (!newOutletId) return;
+    const outlet = outlets.find((o) => o.id === newOutletId);
+    if (!outlet) return;
+    setEditMemberships((current) => {
+      if (current.some((m) => m.outletId === outlet.id)) return current;
+      const next = [
+        ...current,
+        {
+          outletId: outlet.id,
+          outletName: outlet.name,
+          outletCode: outlet.code,
+          role: newOutletRole,
+        },
+      ];
+      const assignedIds = new Set(next.map((m) => m.outletId));
+      setNewOutletId(outlets.find((o) => !assignedIds.has(o.id))?.id ?? "");
+      return next;
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editTarget) return;
+    setEditError(null);
+    setSuccess(null);
+    if (!editName.trim() || !editEmail.trim()) {
+      setEditError("Nama dan email wajib diisi.");
+      return;
+    }
+
+    const isTargetAdmin = editTarget.memberships.some(
+      (m) => m.role === "ADMIN_PUSAT",
+    );
+    if (!isTargetAdmin && editMemberships.length === 0) {
+      setEditError("Akun harus memiliki minimal satu outlet.");
+      return;
+    }
+
+    const payload = {
+      name: editName.trim(),
+      email: editEmail.trim().toLowerCase(),
+      ...(isTargetAdmin
+        ? {}
+        : {
+            memberships: editMemberships.map((m) => ({
+              outletId: m.outletId,
+              role: m.role,
+            })),
+          }),
+    };
+
+    setEditSaving(true);
+    try {
+      const result = await api.updateAccount(editTarget.id, payload);
+      setAccounts((current) =>
+        current.map((item) =>
+          item.id === editTarget.id ? result.account : item,
+        ),
+      );
+      closeEditForm();
+      setSuccess(`Akun ${result.account.name} berhasil diperbarui.`);
+    } catch (updateError) {
+      setEditError(updateError.message || "Gagal memperbarui akun.");
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const canCreate = outlets.length > 0;
 
   return (
@@ -337,6 +460,11 @@ export default function AdminAccountsScreen() {
                       Akun Admin Pusat tidak dapat dinonaktifkan dari halaman ini.
                     </Text>
                   ) : null}
+                  <PrimaryButton
+                    label="Edit Akun"
+                    secondary
+                    onPress={() => beginEdit(account)}
+                  />
                   <PrimaryButton
                     label={account.isActive ? "Nonaktifkan akun" : "Aktifkan akun"}
                     secondary={account.isActive}
@@ -520,6 +648,184 @@ export default function AdminAccountsScreen() {
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={editTarget !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={closeEditForm}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, isWide && styles.modalCardWide]}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.form}
+            >
+              <Text style={styles.title}>Edit Akun</Text>
+              <Text style={styles.helper}>
+                Perbarui nama, email, atau kelola akses outlet dan role akun ini.
+              </Text>
+
+              <View style={isWide ? styles.formRow : styles.formColumn}>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Nama</Text>
+                  <TextInput
+                    accessibilityLabel="Edit nama akun"
+                    style={styles.input}
+                    value={editName}
+                    onChangeText={setEditName}
+                    autoCapitalize="words"
+                    maxLength={120}
+                    placeholder="Nama lengkap"
+                  />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Email</Text>
+                  <TextInput
+                    accessibilityLabel="Edit email akun"
+                    style={styles.input}
+                    value={editEmail}
+                    onChangeText={setEditEmail}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    maxLength={254}
+                    placeholder="nama@contoh.com"
+                  />
+                </View>
+              </View>
+
+              {editTarget?.memberships?.some((m) => m.role === "ADMIN_PUSAT") ? (
+                <Text style={styles.helper}>
+                  Role Admin Pusat memiliki akses global ke semua outlet.
+                </Text>
+              ) : (
+                <>
+                  <View style={styles.field}>
+                    <Text style={styles.fieldLabel}>Outlet & Role Terdaftar</Text>
+                    <View style={styles.optionList}>
+                      {editMemberships.map((m) => (
+                        <View key={m.outletId} style={styles.membershipCard}>
+                          <View style={styles.membershipHeader}>
+                            <Text style={styles.membershipOutlet}>
+                              {m.outletName} · {m.outletCode}
+                            </Text>
+                            {editMemberships.length > 1 ? (
+                              <Pressable
+                                onPress={() => handleRemoveEditOutlet(m.outletId)}
+                                style={styles.removeChip}
+                              >
+                                <Text style={styles.removeChipText}>Hapus</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          <View style={styles.roleChipRow}>
+                            {ACCOUNT_ROLES.map((option) => (
+                              <Pressable
+                                key={option.value}
+                                onPress={() => handleChangeEditRole(m.outletId, option.value)}
+                                style={[
+                                  styles.roleChip,
+                                  m.role === option.value && styles.optionSelected,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.roleChipText,
+                                    m.role === option.value && styles.optionTextSelected,
+                                  ]}
+                                >
+                                  {option.label}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {outlets.some(
+                    (o) => !editMemberships.some((m) => m.outletId === o.id),
+                  ) ? (
+                    <View style={styles.addOutletBox}>
+                      <Text style={styles.fieldLabel}>+ Tambah Outlet</Text>
+                      <View style={styles.optionList}>
+                        {outlets
+                          .filter(
+                            (o) => !editMemberships.some((m) => m.outletId === o.id),
+                          )
+                          .map((outlet) => (
+                            <Pressable
+                              key={outlet.id}
+                              onPress={() => setNewOutletId(outlet.id)}
+                              style={[
+                                styles.optionButton,
+                                newOutletId === outlet.id && styles.optionSelected,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.optionText,
+                                  newOutletId === outlet.id && styles.optionTextSelected,
+                                ]}
+                              >
+                                {outlet.name} · {outlet.code}
+                              </Text>
+                            </Pressable>
+                          ))}
+                      </View>
+                      <View style={styles.roleChipRow}>
+                        {ACCOUNT_ROLES.map((option) => (
+                          <Pressable
+                            key={option.value}
+                            onPress={() => setNewOutletRole(option.value)}
+                            style={[
+                              styles.roleChip,
+                              newOutletRole === option.value && styles.optionSelected,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.roleChipText,
+                                newOutletRole === option.value && styles.optionTextSelected,
+                              ]}
+                            >
+                              {option.label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <PrimaryButton
+                        label="Tambahkan ke Outlet"
+                        secondary
+                        disabled={!newOutletId}
+                        onPress={handleAddEditOutlet}
+                      />
+                    </View>
+                  ) : null}
+                </>
+              )}
+
+              {editError ? <Notice type="error" message={editError} /> : null}
+              <View style={styles.formActions}>
+                <PrimaryButton
+                  label="Batal"
+                  secondary
+                  disabled={editSaving}
+                  onPress={closeEditForm}
+                />
+                <PrimaryButton
+                  label="Simpan Perubahan"
+                  loading={editSaving}
+                  disabled={editSaving}
+                  onPress={handleSaveEdit}
+                />
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <Modal
         visible={temporaryPassword !== null}
         transparent
@@ -765,6 +1071,60 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "flex-end",
+    gap: spacing.sm,
+  },
+  membershipCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: spacing.sm,
+    backgroundColor: colors.surface,
+    gap: spacing.xs,
+  },
+  membershipHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  membershipOutlet: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    flex: 1,
+  },
+  removeChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: colors.dangerSurface,
+  },
+  removeChipText: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  roleChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  roleChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  roleChipText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+  },
+  addOutletBox: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
 });

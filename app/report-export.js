@@ -1,7 +1,7 @@
 // ReportExportScreen — konfirmasi "Laporan siap diekspor"
 // Figma: 09 · Owner Mitra · Laporan siap diekspor · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Share } from 'react-native';
+import { View, Text, StyleSheet, Share } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
@@ -13,7 +13,7 @@ import AppShell from '../src/components/AppShell';
 import Notice from '../src/components/Notice';
 
 export default function ReportExportScreen() {
-  const { period = '-', type = 'DAILY', kind = 'pdf', filename = '' } = useLocalSearchParams();
+  const { period = '-', type = 'DAILY', kind = 'pdf', filename = '', uri = '', saved = 'false' } = useLocalSearchParams();
   const router = useRouter();
   const { user, selection } = useAuth();
   const outletId = selection?.activeOutletId;
@@ -27,7 +27,13 @@ export default function ReportExportScreen() {
   const [sharing, setSharing] = useState(false);
   const [fileReady, setFileReady] = useState(false);
 
-  const fileUri = filename ? `${FileSystem.cacheDirectory || ''}${filename}` : null;
+  const fallbackDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
+  const fileUri =
+    typeof uri === 'string' && uri
+      ? uri
+      : filename
+        ? `${fallbackDir}${filename}`
+        : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -68,7 +74,7 @@ export default function ReportExportScreen() {
       scopeLabel={outletId || 'Outlet'}
       contentStyle={styles.container}
     >
-      <ScrollView>
+      <View style={styles.innerContent}>
         {shareError && <Notice message={shareError} type="error" />}
 
         <Card style={styles.card}>
@@ -86,9 +92,11 @@ export default function ReportExportScreen() {
           <Text style={styles.cardTitle}>Berkas</Text>
           <Text style={styles.cardMeta}>{filename || 'Nama berkas tidak tersedia'}</Text>
           <Text style={styles.cardMeta}>
-            {fileReady
-              ? 'Tersimpan di cache perangkat. Gunakan tombol bagikan untuk mengirim ke penyimpanan atau aplikasi lain.'
-              : 'Berkas belum ditemukan di perangkat. Buka laporan dan unduh ulang.'}
+            {saved === 'true'
+              ? 'Berkas sudah diunduh ke folder perangkat Anda.'
+              : fileReady
+                ? 'Tersimpan di cache perangkat. Gunakan tombol bagikan untuk mengirim ke penyimpanan atau aplikasi lain.'
+                : 'Berkas belum ditemukan di perangkat. Buka laporan dan unduh ulang.'}
           </Text>
         </Card>
 
@@ -115,13 +123,14 @@ export default function ReportExportScreen() {
           size="lg"
           variant="secondary"
         />
-      </ScrollView>
+      </View>
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md },
+  innerContent: { gap: spacing.md },
   card: { gap: spacing.sm },
   headerRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   cardTitle: {

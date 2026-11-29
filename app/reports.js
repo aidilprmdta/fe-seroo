@@ -1,12 +1,13 @@
 // ReportsScreen — laporan harian/bulanan + ekspor PDF & Excel asli
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
-import { createReportPdf, createReportXlsx, bytesToBase64 } from '../src/lib/reportFiles';
+import { createReportPdf, createReportXlsx } from '../src/lib/reportFiles';
+import { downloadExportFile, mimeTypeForKind } from '../src/lib/exportStorage';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import { useResponsive } from '../src/theme/responsive';
 import Card from '../src/components/Card';
@@ -75,19 +76,32 @@ export default function ReportsScreen() {
         : createReportXlsx(report, periodLabel);
       const extension = kind === 'pdf' ? 'pdf' : 'xlsx';
 
-      const directory = FileSystem.cacheDirectory;
-      if (!directory) throw new Error('Direktori cache tidak tersedia.');
-
       const filename = `laporan-seroo-${periodLabel}.${extension}`;
-      const uri = `${directory}${filename}`;
-      await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      const result = await downloadExportFile(
+        FileSystem,
+        filename,
+        bytes,
+        mimeTypeForKind(kind),
+      );
+
+      if (result.savedToDevice) {
+        Alert.alert(
+          'Berhasil Diunduh',
+          `${filename} telah disimpan ke folder perangkat Anda.`,
+        );
+      }
 
       // Figma 09 · Laporan siap diekspor: konfirmasi di layar khusus.
       router.push({
         pathname: '/report-export',
-        params: { period: periodLabel, type: mode, kind, filename },
+        params: {
+          period: periodLabel,
+          type: mode,
+          kind,
+          filename,
+          uri: result.uri,
+          saved: result.savedToDevice ? 'true' : 'false',
+        },
       });
     } catch (err) {
       setError(err?.message || 'Gagal membuat file laporan.');

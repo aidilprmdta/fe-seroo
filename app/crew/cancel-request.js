@@ -334,6 +334,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.md,
     padding: spacing.sm,
     borderWidth: 1,
     borderColor: colors.light.border,
@@ -349,6 +350,8 @@ const styles = StyleSheet.create({
     ...typography.fontFamily.medium,
     fontSize: typography.sizes.base,
     color: colors.light.textPrimary,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   checkRow: {
     padding: spacing.md,
