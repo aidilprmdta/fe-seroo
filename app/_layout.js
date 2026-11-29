@@ -1,9 +1,10 @@
 import { Stack } from "expo-router";
-import { View, ActivityIndicator } from "react-native";
+import { View } from "react-native";
 import { useSerooFonts } from "../src/theme/fonts";
 import { colors } from "../src/theme/tokens";
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
 import AutoLockGate from "../src/auth/AutoLockGate";
+import SplashIntro from "../src/components/SplashIntro";
 import {
   isAllowedRoute,
   resolveLandingRoute,
@@ -191,19 +192,17 @@ function GuardedStack() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useSerooFonts();
-
-  if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.light.background }}>
-        <ActivityIndicator size="large" color={colors.light.primary} />
-      </View>
-    );
-  }
+  const [fontsLoaded, fontError] = useSerooFonts();
+  const appReady = Boolean(fontsLoaded || fontError);
 
   return (
-    <AuthProvider>
-      <GuardedStack />
-    </AuthProvider>
+    <View style={{ flex: 1, backgroundColor: colors.light.background }}>
+      {appReady ? (
+        <AuthProvider>
+          <GuardedStack />
+        </AuthProvider>
+      ) : null}
+      <SplashIntro />
+    </View>
   );
 }
