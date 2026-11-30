@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, typography } from '../theme/tokens';
 
 export default function SplashIntro() {
@@ -7,6 +7,7 @@ export default function SplashIntro() {
   const [containerOpacity] = useState(() => new Animated.Value(1));
   const [logoOpacity] = useState(() => new Animated.Value(0));
   const [logoScale] = useState(() => new Animated.Value(0.88));
+  const useNativeDriver = Platform.OS !== 'web';
 
   useEffect(() => {
     Animated.parallel([
@@ -14,13 +15,13 @@ export default function SplashIntro() {
         toValue: 1,
         duration: 380,
         easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
+        useNativeDriver,
       }),
       Animated.spring(logoScale, {
         toValue: 1,
         friction: 7,
         tension: 60,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
     ]).start();
 
@@ -29,7 +30,7 @@ export default function SplashIntro() {
         toValue: 0,
         duration: 280,
         easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
+        useNativeDriver,
       }).start(() => {
         setVisible(false);
       });
@@ -44,7 +45,7 @@ export default function SplashIntro() {
       clearTimeout(fadeOutTimer);
       clearTimeout(forceHideTimer);
     };
-  }, [containerOpacity, logoOpacity, logoScale]);
+  }, [containerOpacity, logoOpacity, logoScale, useNativeDriver]);
 
   if (!visible) return null;
 

@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.seroo.id/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://scanned-meaningful-beneath-handy.trycloudflare.com/api/v1"
       }
     },
     "production": {

@@ -1,7 +1,7 @@
 // ReportExportScreen — konfirmasi "Laporan siap diekspor"
 // Figma: 09 · Owner Mitra · Laporan siap diekspor · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, Share } from 'react-native';
+import { View, Text, StyleSheet, Share, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
@@ -38,6 +38,14 @@ export default function ReportExportScreen() {
   useEffect(() => {
     let cancelled = false;
     if (!fileUri) return undefined;
+    if (Platform.OS === 'web') {
+      Promise.resolve().then(() => {
+        if (!cancelled) setFileReady(saved === 'true' || Boolean(fileUri));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     FileSystem.getInfoAsync(fileUri)
       .then((info) => {
         if (!cancelled) setFileReady(Boolean(info?.exists));
@@ -48,7 +56,7 @@ export default function ReportExportScreen() {
     return () => {
       cancelled = true;
     };
-  }, [fileUri]);
+  }, [fileUri, saved]);
 
   const handleShare = useCallback(async () => {
     if (!fileUri || !fileReady) return;
