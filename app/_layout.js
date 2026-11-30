@@ -1,5 +1,8 @@
+import "expo-splash-screen";
+import * as SplashScreen from "expo-splash-screen";
+import { useCallback, useEffect, useRef } from "react";
 import { Stack } from "expo-router";
-import { View } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { useSerooFonts } from "../src/theme/fonts";
 import { colors } from "../src/theme/tokens";
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
@@ -10,6 +13,9 @@ import {
   resolveLandingRoute,
   ROUTES,
 } from "../src/auth/routePolicy";
+
+SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ fade: true, duration: 300 });
 
 function GuardedStack() {
   const { status, user, selection } = useAuth();
@@ -194,15 +200,30 @@ function GuardedStack() {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useSerooFonts();
   const appReady = Boolean(fontsLoaded || fontError);
+  const layoutReady = useRef(false);
+  const hideNativeSplash = useCallback(() => {
+    if (!appReady || layoutReady.current) return;
+    layoutReady.current = true;
+    SplashScreen.hideAsync();
+  }, [appReady]);
+
+  useEffect(() => {
+    hideNativeSplash();
+  }, [hideNativeSplash]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.light.background }}>
+    <View
+      style={{ flex: 1, backgroundColor: colors.light.background }}
+      onLayout={() => {
+        if (appReady) hideNativeSplash();
+      }}
+    >
       {appReady ? (
         <AuthProvider>
           <GuardedStack />
         </AuthProvider>
-      ) : null}
-      <SplashIntro />
+      ) : <View style={StyleSheet.absoluteFill} />}
+      {appReady ? <SplashIntro onFinish={hideNativeSplash} /> : null}
     </View>
   );
 }

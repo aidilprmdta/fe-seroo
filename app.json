@@ -7,6 +7,16 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "sero",
+    "splash": {
+      "image": "./assets/seroo-splash-wordmark.png",
+      "imageWidth": 200,
+      "resizeMode": "contain",
+      "backgroundColor": "#480808",
+      "dark": {
+        "image": "./assets/seroo-splash-wordmark.png",
+        "backgroundColor": "#480808"
+      }
+    },
     "ios": {
       "supportsTablet": true
     },
@@ -34,7 +44,20 @@
       "expo-status-bar",
       "expo-secure-store",
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#480808",
+          "image": "./assets/seroo-splash-wordmark.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#480808",
+            "image": "./assets/seroo-splash-wordmark.png"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {

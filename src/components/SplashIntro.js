@@ -1,120 +1,57 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '../theme/tokens';
+import { Animated, Easing, Image, Platform, StyleSheet, Text } from 'react-native';
+import { colors, typography } from '../theme/tokens';
 
-export default function SplashIntro() {
+export default function SplashIntro({ onFinish }) {
   const [visible, setVisible] = useState(true);
-  const [containerOpacity] = useState(() => new Animated.Value(1));
-  const [logoOpacity] = useState(() => new Animated.Value(0));
-  const [logoScale] = useState(() => new Animated.Value(0.88));
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [scale] = useState(() => new Animated.Value(0.94));
+  const [backgroundOpacity] = useState(() => new Animated.Value(0));
   const useNativeDriver = Platform.OS !== 'web';
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(logoOpacity, {
-        toValue: 1,
-        duration: 380,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver,
-      }),
-      Animated.spring(logoScale, {
-        toValue: 1,
-        friction: 7,
-        tension: 60,
-        useNativeDriver,
-      }),
-    ]).start();
-
-    const fadeOutTimer = setTimeout(() => {
-      Animated.timing(containerOpacity, {
-        toValue: 0,
-        duration: 280,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver,
-      }).start(() => {
-        setVisible(false);
-      });
-    }, 850);
-
-    // Failsafe agar overlay selalu tertutup meskipun animasi native terinterupsi.
-    const forceHideTimer = setTimeout(() => {
-      setVisible(false);
-    }, 1400);
-
+    const entrance = Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver }),
+      Animated.spring(scale, { toValue: 1, friction: 8, tension: 48, useNativeDriver }),
+      Animated.timing(backgroundOpacity, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver }),
+    ]);
+    entrance.start();
+    const exitTimer = setTimeout(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver })
+        .start(({ finished }) => {
+          if (!finished) return;
+          setVisible(false);
+          onFinish?.();
+        });
+    }, 1900);
     return () => {
-      clearTimeout(fadeOutTimer);
-      clearTimeout(forceHideTimer);
+      clearTimeout(exitTimer);
+      entrance.stop();
+      opacity.stopAnimation();
+      scale.stopAnimation();
+      backgroundOpacity.stopAnimation();
     };
-  }, [containerOpacity, logoOpacity, logoScale, useNativeDriver]);
+  }, [backgroundOpacity, opacity, onFinish, scale, useNativeDriver]);
 
   if (!visible) return null;
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.overlay, { opacity: containerOpacity }]}
-    >
-      <Animated.View
-        style={[
-          styles.content,
-          {
-            opacity: logoOpacity,
-            transform: [{ scale: logoScale }],
-          },
-        ]}
-      >
-        <View style={styles.logoWrap}>
-          <Image
-            source={require('../../assets/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
-        <Text style={styles.brand}>Seroo.</Text>
-        <Text style={styles.tagline}>TEH TARIK · AUTHENTIC</Text>
+    <Animated.View pointerEvents="none" style={[styles.overlay, { opacity: backgroundOpacity }]}>
+      <Image source={require('../../assets/seroo-splash-bg.svg')} style={styles.topField} />
+      <Image source={require('../../assets/seroo-splash-bg-bottom.svg')} style={styles.bottomField} />
+      <Animated.View style={[styles.wordmarkWrap, { opacity, transform: [{ scale }] }]}>
+        <Image source={require('../../assets/seroo-splash-wordmark.png')} style={styles.wordmark} resizeMode="contain" accessibilityLabel="Seroo" />
       </Animated.View>
+      <Text style={styles.footer}>POINT OF SALE  ·  INVENTORY  ·  CASH FLOW</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 9999,
-    backgroundColor: colors.light.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xl,
-  },
-  content: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  logoWrap: {
-    width: 120,
-    height: 120,
-    borderRadius: 28,
-    backgroundColor: colors.light.surface,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  logo: {
-    width: '100%',
-    height: '100%',
-  },
-  brand: {
-    ...typography.fontFamily.display,
-    fontSize: 32,
-    color: colors.light.primary,
-  },
-  tagline: {
-    ...typography.fontFamily.medium,
-    fontSize: 10,
-    letterSpacing: 2,
-    color: colors.light.textSecondary,
-  },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, overflow: 'hidden', backgroundColor: '#480808', alignItems: 'center' },
+  topField: { position: 'absolute', width: 310, height: 310, right: -175, top: -165 },
+  bottomField: { position: 'absolute', width: 300, height: 300, left: -175, bottom: -121 },
+  wordmarkWrap: { position: 'absolute', top: '41.47%', width: '51.28%', aspectRatio: 200 / 68 },
+  wordmark: { width: '100%', height: '100%' },
+  footer: { position: 'absolute', bottom: '8.77%', width: '87.18%', textAlign: 'center', ...typography.fontFamily.medium, fontSize: 9, letterSpacing: 1.5, color: colors.light.goldLight, opacity: 0.82 },
 });
