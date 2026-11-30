@@ -43,7 +43,7 @@
       "lang": "id",
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/icon.png"
+      "favicon": "./assets/logo.png"
     },
     "plugins": [
       "expo-router",
