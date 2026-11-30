@@ -701,3 +701,90 @@ test("production API configuration rejects non-HTTPS URLs", async () => {
     code: "CONFIGURATION_ERROR",
   });
 });
+
+
+test("relative API base URL uses the current browser origin", async () => {
+  const previousWindow = globalThis.window;
+
+  globalThis.window = {
+    location: { origin: "https://staging.seroo.test" },
+  };
+
+  try {
+    const calls = [];
+
+    const client = createAuthClient({
+      apiBaseUrl: "/api/v1",
+      secureStorage: createStorage(),
+      fetchImpl: async (url) => {
+        calls.push(url);
+        const path = new URL(url).pathname;
+
+        if (path.endsWith("/auth/login")) {
+          return success(tokenData("access-one", "refresh-one"));
+        }
+
+        if (path.endsWith("/auth/me")) {
+          return success(profile);
+        }
+
+        throw new Error("Unexpected test request");
+      },
+    });
+
+    const result = await client.login({
+      email: "uji@seroo.test",
+      password: "test-password",
+    });
+
+    assert.equal(result.user.id, profile.user.id);
+
+    assert.deepEqual(calls, [
+      "https://staging.seroo.test/api/v1/auth/login",
+      "https://staging.seroo.test/api/v1/auth/me",
+    ]);
+  } finally {
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+});
+
+test("production API configuration rejects protocol-relative URLs", async () => {
+  const previousWindow = globalThis.window;
+
+  globalThis.window = {
+    location: { origin: "https://staging.seroo.test" },
+  };
+
+  try {
+    let fetchCalled = false;
+
+    const client = createAuthClient({
+      apiBaseUrl: "//evil.example/api/v1",
+      secureStorage: createStorage(),
+      fetchImpl: async () => {
+        fetchCalled = true;
+        throw new Error("fetch should not be called");
+      },
+    });
+
+    await assert.rejects(
+      client.login({
+        email: "uji@seroo.test",
+        password: "test-password",
+      }),
+      { code: "CONFIGURATION_ERROR" },
+    );
+
+    assert.equal(fetchCalled, false);
+  } finally {
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+});

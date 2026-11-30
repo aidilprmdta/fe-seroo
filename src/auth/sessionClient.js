@@ -53,43 +53,61 @@ export function createAuthClient({
   let expirationPromise = null;
   let sessionGeneration = 0;
 
-  function getEndpoint(path) {
-    if (!apiBaseUrl) {
-      throw new AuthApiError(
-        "CONFIGURATION_ERROR",
-        0,
-        "Alamat API belum dikonfigurasi.",
-      );
-    }
 
-    let base;
-    try {
-      base = new URL(apiBaseUrl);
-    } catch {
-      throw new AuthApiError(
-        "CONFIGURATION_ERROR",
-        0,
-        "Alamat API tidak valid.",
-      );
-    }
-
-    if (
-      !["http:", "https:"].includes(base.protocol) ||
-      (base.protocol !== "https:" && !allowInsecureHttp) ||
-      base.username ||
-      base.password ||
-      base.search ||
-      base.hash
-    ) {
-      throw new AuthApiError(
-        "CONFIGURATION_ERROR",
-        0,
-        "Alamat API harus menggunakan HTTPS pada build produksi.",
-      );
-    }
-
-    return new URL(path, `${base.origin}/`).toString();
+function getEndpoint(path) {
+  if (!apiBaseUrl) {
+    throw new AuthApiError(
+      "CONFIGURATION_ERROR",
+      0,
+      "Alamat API belum dikonfigurasi.",
+    );
   }
+
+  let base;
+
+  try {
+    if (apiBaseUrl.startsWith("/")) {
+      // Relative URL hanya diperbolehkan di browser.
+      // Tolak protocol-relative URL agar request tidak berpindah origin.
+      if (
+        apiBaseUrl.startsWith("//") ||
+        typeof window === "undefined" ||
+        !window.location?.origin
+      ) {
+        throw new Error("Invalid relative API URL");
+      }
+
+      base = new URL(apiBaseUrl, window.location.origin);
+    } else {
+      // URL absolut untuk Android/native dan konfigurasi lainnya.
+      base = new URL(apiBaseUrl);
+    }
+  } catch {
+    throw new AuthApiError(
+      "CONFIGURATION_ERROR",
+      0,
+      "Alamat API tidak valid.",
+    );
+  }
+
+  // Pertahankan validasi keamanan konfigurasi API.
+  if (
+    !["http:", "https:"].includes(base.protocol) ||
+    (base.protocol !== "https:" && !allowInsecureHttp) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  ) {
+    throw new AuthApiError(
+      "CONFIGURATION_ERROR",
+      0,
+      "Alamat API harus menggunakan HTTPS pada build produksi.",
+    );
+  }
+
+  return new URL(path, `${base.origin}/`).toString();
+}
 
   async function send(path, { method = "GET", body, bearerToken } = {}) {
     const endpoint = getEndpoint(path);
