@@ -35,9 +35,15 @@
       }
     },
     "web": {
+      "name": "Seroo POS",
+      "shortName": "Seroo POS",
+      "description": "Sistem Kasir & Manajemen Outlet Seroo Authentic — POS, Stok, dan Laporan Penjualan.",
+      "themeColor": "#480808",
+      "backgroundColor": "#FAF7F2",
+      "lang": "id",
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router",
