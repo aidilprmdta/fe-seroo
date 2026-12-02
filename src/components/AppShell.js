@@ -1,6 +1,6 @@
 // AppShell — navigasi & header sesuai Figma: bottom nav (HP) / sidebar (Tablet)
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import ScreenFrame from './ScreenFrame';
 import FadeIn from './FadeIn';
@@ -8,6 +8,7 @@ import Icon from './Icon';
 import { useAuth } from '../auth/AuthContext';
 import { createApiRequestWrapper } from '../api/api';
 import { createNotificationsApi } from '../notifications/api';
+import { confirmAction } from '../lib/confirm';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 
 export const NAV = {
@@ -87,8 +88,7 @@ export const NAV = {
     ],
     tablet: [
       { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/admin/dashboard' },
-      { key: 'menu', label: 'Master menu', icon: 'grid-outline', route: '/admin/catalog' },
-      { key: 'harga', label: 'Harga', icon: 'cash-outline', route: '/admin/catalog' },
+      { key: 'menu', label: 'Master menu & harga', icon: 'grid-outline', route: '/admin/catalog' },
       { key: 'akun', label: 'Manajemen akun', icon: 'people-outline', route: '/admin/accounts' },
       { key: 'outlet', label: 'Outlet & membership', icon: 'location-outline', route: '/admin/outlets' },
       { key: 'keamanan', label: 'Keamanan akun', icon: 'shield-checkmark-outline', route: '/admin/audit' },
@@ -164,11 +164,14 @@ export default function AppShell({
     </TouchableOpacity>
   );
 
-  const handleLogout = () => {
-    Alert.alert('Keluar dari Seroo?', 'Anda akan diminta login kembali.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
-    ]);
+  const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Keluar dari Seroo?',
+      message: 'Anda akan diminta login kembali.',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    });
+    if (ok) logout();
   };
 
   const renderNavItem = (item, tablet = false) => {

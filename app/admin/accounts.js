@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import Notice from "../../src/components/Notice";
 import PrimaryButton from "../../src/components/PrimaryButton";
 import AppShell from "../../src/components/AppShell";
 import { createAdminAccountApi } from "../../src/accounts/api";
+import { confirmAction } from "../../src/lib/confirm";
 import { colors, spacing, typography, radii } from "../../src/theme/tokens";
 
 const PAGE_SIZE = 50;
@@ -193,22 +193,17 @@ export default function AdminAccountsScreen() {
     }
   };
 
-  const confirmStatusChange = (account) => {
+  const confirmStatusChange = async (account) => {
     const nextStatus = !account.isActive;
-    Alert.alert(
-      nextStatus ? "Aktifkan akun?" : "Nonaktifkan akun?",
-      nextStatus
+    const ok = await confirmAction({
+      title: nextStatus ? "Aktifkan akun?" : "Nonaktifkan akun?",
+      message: nextStatus
         ? `Akun ${account.name} dapat login kembali.`
         : `Akun ${account.name} akan kehilangan akses dan seluruh session aktifnya dicabut.`,
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: nextStatus ? "Aktifkan" : "Nonaktifkan",
-          style: nextStatus ? "default" : "destructive",
-          onPress: () => updateAccountStatus(account, nextStatus),
-        },
-      ],
-    );
+      confirmLabel: nextStatus ? "Aktifkan" : "Nonaktifkan",
+      destructive: !nextStatus,
+    });
+    if (ok) updateAccountStatus(account, nextStatus);
   };
 
   const handleResetPassword = async (account) => {
@@ -227,19 +222,14 @@ export default function AdminAccountsScreen() {
     }
   };
 
-  const confirmPasswordReset = (account) => {
-    Alert.alert(
-      "Reset password akun?",
-      `Password sementara untuk ${account.name} akan dibuat. Semua sesi aktif akun ini akan dicabut.`,
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Reset Password",
-          style: "destructive",
-          onPress: () => handleResetPassword(account),
-        },
-      ],
-    );
+  const confirmPasswordReset = async (account) => {
+    const ok = await confirmAction({
+      title: "Reset password akun?",
+      message: `Password sementara untuk ${account.name} akan dibuat. Semua sesi aktif akun ini akan dicabut.`,
+      confirmLabel: "Reset Password",
+      destructive: true,
+    });
+    if (ok) handleResetPassword(account);
   };
 
   const dismissTemporaryPassword = () => {
@@ -509,6 +499,7 @@ export default function AdminAccountsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, isWide && styles.modalCardWide]}>
             <ScrollView
+              style={styles.modalScroll}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.form}
             >
@@ -657,6 +648,7 @@ export default function AdminAccountsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, isWide && styles.modalCardWide]}>
             <ScrollView
+              style={styles.modalScroll}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.form}
             >
@@ -977,6 +969,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderRadius: 16,
     padding: spacing.md,
+    overflow: "hidden",
+  },
+  modalScroll: {
+    flex: 1,
   },
   modalCardWide: {
     maxWidth: 720,

@@ -1,6 +1,6 @@
 // ProfileScreen — Profil akun (Figma 07 · Owner Mitra · Profil akun · Tablet)
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Icon from '../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
@@ -16,6 +16,7 @@ import {
   roleLabel,
   rolePermissionNote,
 } from '../src/profile/details';
+import { confirmAction } from '../src/lib/confirm';
 
 function DetailRow({ label, value }) {
   return (
@@ -44,12 +45,15 @@ export default function ProfileScreen() {
     router.push(ROUTES.changePassword);
   }, [router]);
 
-  const handleLogout = useCallback(() => {
-    Alert.alert('Keluar dari Seroo?', 'Anda akan diminta login kembali.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
-    ]);
-  }, [logout]);
+  const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Keluar dari Seroo?',
+      message: 'Anda akan diminta login kembali.',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    });
+    if (ok) logout();
+  };
 
   return (
     <AppShell

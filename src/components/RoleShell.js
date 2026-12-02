@@ -1,7 +1,9 @@
 // RoleShell — shell for role-based screens (manager, owner, crew, admin)
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
 import { useAuth } from '../auth/AuthContext';
+import { ROUTES } from '../auth/routePolicy';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 import LogoutButton from './LogoutButton';
 import Notice from './Notice';
@@ -30,7 +32,7 @@ export default function RoleShell({ title, subtitle, emptyState, readOnly = fals
               {user?.name} · {readOnly ? 'Akses baca saja' : user?.role}
             </Text>
           </View>
-          {memberhips?.length > 1 && (
+          {memberships.length > 1 && (
             <PrimaryButton
               label="Pilih outlet"
               secondary

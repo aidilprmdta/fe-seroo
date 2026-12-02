@@ -1,10 +1,11 @@
 // AccountActions — akses cepat Profil & Keluar dari dashboard
 import React from 'react';
-import { View, Alert, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthContext';
 import { ROUTES } from '../auth/routePolicy';
 import BaseButton from './BaseButton';
+import { confirmAction } from '../lib/confirm';
 import { spacing } from '../theme/tokens';
 
 export default function AccountActions() {
@@ -12,11 +13,14 @@ export default function AccountActions() {
   const { user, logout } = useAuth();
   const canSwitchOutlet = (user?.memberships || []).length > 1;
 
-  const handleLogout = () => {
-    Alert.alert('Keluar dari Seroo?', 'Anda akan diminta login kembali.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
-    ]);
+  const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Keluar dari Seroo?',
+      message: 'Anda akan diminta login kembali.',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    });
+    if (ok) logout();
   };
 
   return (
