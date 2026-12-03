@@ -510,7 +510,7 @@ export default function AdminAccountsScreen() {
               </Text>
 
               <View style={isWide ? styles.formRow : styles.formColumn}>
-                <View style={styles.field}>
+                <View style={[styles.field, styles.fieldGrow]}>
                   <Text style={styles.fieldLabel}>Nama</Text>
                   <TextInput
                     accessibilityLabel="Nama akun"
@@ -522,7 +522,7 @@ export default function AdminAccountsScreen() {
                     placeholder="Nama lengkap"
                   />
                 </View>
-                <View style={styles.field}>
+                <View style={[styles.field, styles.fieldGrow]}>
                   <Text style={styles.fieldLabel}>Email</Text>
                   <TextInput
                     accessibilityLabel="Email akun"
@@ -658,7 +658,7 @@ export default function AdminAccountsScreen() {
               </Text>
 
               <View style={isWide ? styles.formRow : styles.formColumn}>
-                <View style={styles.field}>
+                <View style={[styles.field, styles.fieldGrow]}>
                   <Text style={styles.fieldLabel}>Nama</Text>
                   <TextInput
                     accessibilityLabel="Edit nama akun"
@@ -670,7 +670,7 @@ export default function AdminAccountsScreen() {
                     placeholder="Nama lengkap"
                   />
                 </View>
-                <View style={styles.field}>
+                <View style={[styles.field, styles.fieldGrow]}>
                   <Text style={styles.fieldLabel}>Email</Text>
                   <TextInput
                     accessibilityLabel="Edit email akun"
@@ -1004,8 +1004,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   field: {
-    flex: 1,
     gap: spacing.xs,
+  },
+  // flex hanya untuk field di dalam formRow; pada kolom auto-height flex:1 membuat isi meluber
+  fieldGrow: {
+    flex: 1,
   },
   fieldLabel: {
     color: colors.textPrimary,

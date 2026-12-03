@@ -63,7 +63,17 @@ export default function ReportExportScreen() {
     setSharing(true);
     setShareError(null);
     try {
-      await Share.share({ title: filename, message: filename, url: fileUri });
+      if (Platform.OS === 'web') {
+        // navigator.share tidak bisa membagikan berkas lokal; unduh ulang agar bisa dilampirkan manual.
+        const link = document.createElement('a');
+        link.href = fileUri;
+        link.download = filename || 'laporan-seroo';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        await Share.share({ title: filename, message: filename, url: fileUri });
+      }
     } catch (err) {
       setShareError(err?.message || 'Berbagi file tidak didukung di perangkat ini.');
     } finally {
@@ -116,7 +126,7 @@ export default function ReportExportScreen() {
         </Card>
 
         <BaseButton
-          label="Bagikan berkas"
+          label={Platform.OS === 'web' ? 'Unduh berkas' : 'Bagikan berkas'}
           onPress={handleShare}
           loading={sharing}
           disabled={!fileReady || sharing}

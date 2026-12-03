@@ -1,6 +1,6 @@
 // ExpensesScreen — pengeluaran: list, create, koreksi, batalkan, audit
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
 import { createExpensesApi } from '../src/api/expenses';
@@ -381,10 +381,10 @@ export default function ExpensesScreen() {
       outletLabel={outletLabel}
       scopeLabel={outletLabel}
       contentStyle={styles.container}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={loadExpenses} />
+      }
     >
-      <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadExpenses} />}
-      >
         {error && !modal ? <Notice message={error} type="error" /> : null}
 
         <View style={styles.summaryGrid}>
@@ -542,7 +542,6 @@ export default function ExpensesScreen() {
             }}
           />
         ) : null}
-      </ScrollView>
 
       <Modal
         visible={modal === 'edit'}
@@ -789,7 +788,7 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, gap: spacing.md },
+  container: { gap: spacing.md },
   header: { gap: spacing.sm },
   title: {
     ...typography.fontFamily.medium,
@@ -816,7 +815,8 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flexGrow: 1,
-    flexBasis: '47%',
+    flexBasis: 200,
+    minWidth: 160,
     padding: spacing.md,
     gap: 2,
     borderRadius: radii.md,
@@ -842,8 +842,8 @@ const styles = StyleSheet.create({
   },
   filterGroup: {
     flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 180,
+    flexBasis: 260,
+    minWidth: 200,
     gap: spacing.xs,
   },
   filterLabel: {

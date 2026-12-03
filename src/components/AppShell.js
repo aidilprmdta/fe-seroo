@@ -46,7 +46,7 @@ export const NAV = {
     tablet: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/manager/dashboard' },
       { key: 'transaksi', label: 'Transaksi', icon: 'list-outline', route: '/manager/transactions' },
-      { key: 'menu', label: 'Menu outlet', icon: 'grid-outline', route: '/admin/catalog' },
+      { key: 'menu', label: 'Menu outlet', icon: 'grid-outline', route: '/manager/availability' },
       { key: 'stok', label: 'Inventaris', icon: 'cube-outline', route: '/inventory' },
       { key: 'waste', label: 'Waste / kehilangan', icon: 'alert-circle-outline', route: '/waste' },
       { key: 'biaya', label: 'Pengeluaran', icon: 'cash-outline', route: '/expenses' },
@@ -210,16 +210,20 @@ export default function AppShell({
     <ScreenFrame animated={false}>
       {isTablet ? (
         <View style={styles.tabletRow}>
-          <View style={[styles.sidebar, { width: Math.min(240, width * 0.2) }]}>
+          <View style={[styles.sidebar, { width: Math.min(240, Math.max(200, width * 0.2)) }]}>
             <View style={styles.tabletSidebarHeader}>
               <Text style={styles.tabletWordmark}>Seroo.</Text>
               <Text style={styles.tabletRole}>{roleLabel || navRole?.toUpperCase()}</Text>
             </View>
 
-            <View style={styles.tabletNav}>
+            <ScrollView
+              style={styles.tabletNav}
+              contentContainerStyle={styles.tabletNavContent}
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.tabletNavSection}>MENU UTAMA</Text>
               {items.map((item) => renderNavItem(item, true))}
-            </View>
+            </ScrollView>
 
             <View style={styles.sidebarProfile}>
               <View style={styles.avatar}>
@@ -486,7 +490,8 @@ const styles = StyleSheet.create({
     color: colors.light.textSecondary,
     marginTop: spacing.xs,
   },
-  tabletNav: { flex: 1, gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.lg },
+  tabletNav: { flex: 1, paddingHorizontal: spacing.md, paddingTop: spacing.lg },
+  tabletNavContent: { gap: spacing.xs, paddingBottom: spacing.md },
   tabletNavSection: {
     ...typography.fontFamily.bold,
     fontWeight: typography.weights.bold,

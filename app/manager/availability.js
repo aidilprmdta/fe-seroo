@@ -11,7 +11,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -27,8 +26,7 @@ import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
 import Notice from '../../src/components/Notice';
 import EmptyState from '../../src/components/EmptyState';
-import ScreenFrame from '../../src/components/ScreenFrame';
-import FadeIn from '../../src/components/FadeIn';
+import AppShell from '../../src/components/AppShell';
 
 export default function ManagerAvailabilityScreen() {
   const { user, selection, apiRequest } = useAuth();
@@ -114,21 +112,19 @@ export default function ManagerAvailabilityScreen() {
   };
 
   return (
-    <ScreenFrame animated={false}>
-      <FadeIn style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        contentInsetAdjustmentBehavior="automatic"
-      >
-        <View style={styles.header}>
-          <Text style={styles.title}>Ketersediaan Menu Outlet</Text>
-          <Text style={styles.subtitle}>
-            {outletName
-              ? `Outlet: ${outletName}`
-              : 'Pilih outlet terlebih dahulu di layar sebelumnya.'}
-          </Text>
-        </View>
-
+    <AppShell
+      navRole="manager"
+      active="menu"
+      roleLabel="Manager"
+      title="Ketersediaan menu outlet"
+      subtitle={
+        outletName
+          ? `Outlet: ${outletName}`
+          : 'Pilih outlet terlebih dahulu di layar sebelumnya.'
+      }
+      outletLabel={outletName || 'Outlet'}
+      contentStyle={styles.container}
+    >
         {error ? (
           <Notice message={error} type="error" />
         ) : (
@@ -233,19 +229,13 @@ export default function ManagerAvailabilityScreen() {
             )}
           </>
         )}
-      </ScrollView>
-      </FadeIn>
-    </ScreenFrame>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   container: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
   header: {
     gap: spacing.sm,

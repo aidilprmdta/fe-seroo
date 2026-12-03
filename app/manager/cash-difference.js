@@ -205,6 +205,7 @@ export default function ManagerCashDifferenceScreen() {
       title="Pemeriksaan selisih kas"
       subtitle="Tinjau hasil closing dan dokumentasikan tindak lanjut."
       outletLabel={outletLabel}
+      contentStyle={styles.stack}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -378,6 +379,9 @@ export default function ManagerCashDifferenceScreen() {
 }
 
 const styles = StyleSheet.create({
+  stack: {
+    gap: spacing.md,
+  },
   summaryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -385,7 +389,8 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flexGrow: 1,
-    flexBasis: "47%",
+    flexBasis: 200,
+    minWidth: 160,
     padding: spacing.md,
     gap: 2,
     borderRadius: radii.md,
@@ -411,8 +416,8 @@ const styles = StyleSheet.create({
   },
   filterGroup: {
     flexGrow: 1,
-    flexBasis: "30%",
-    minWidth: 180,
+    flexBasis: 260,
+    minWidth: 200,
     gap: spacing.xs,
   },
   filterLabel: {

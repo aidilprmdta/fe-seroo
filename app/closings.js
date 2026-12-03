@@ -15,6 +15,7 @@ import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import Card from '../src/components/Card';
 import ListItem from '../src/components/ListItem';
 import Input from '../src/components/Input';
+import DateField from '../src/components/DateField';
 import BaseButton from '../src/components/BaseButton';
 import Badge from '../src/components/Badge';
 import EmptyState from '../src/components/EmptyState';
@@ -68,6 +69,13 @@ function formatRupiah(value) {
   return Number(value).toLocaleString('id-ID');
 }
 
+function todayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
+}
+
 export default function ClosingsScreen() {
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection.activeOutletId;
@@ -76,11 +84,14 @@ export default function ClosingsScreen() {
   const canPerformClosing = activeRole === 'MANAGER';
   const navRole = isOwner ? 'ownerMitra' : 'manager';
   const roleLabel = activeRole || 'MANAGER';
+  const outletLabel =
+    user?.memberships?.find((membership) => membership.outletId === outletId)
+      ?.outletName || 'Outlet';
 
   const [closings, setClosings] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [mode, setMode] = useState('cash'); // cash | actual
-  const [periodKey, setPeriodKey] = useState('');
+  const [periodKey, setPeriodKey] = useState(todayKey);
   const [openData, setOpenData] = useState({ openingCash: '' });
   const [actualCash, setActualCash] = useState('');
   const [differenceReason, setDifferenceReason] = useState('');
@@ -263,7 +274,7 @@ export default function ClosingsScreen() {
             : `${filename} tersimpan di cache aplikasi.`,
         );
         try {
-          await Share.share({ title: filename, message: filename, url: uri });
+          await Share.share({ title: filename, message: filename, url: result.uri });
         } catch {
           // Share file tidak didukung di semua platform; file tetap tersimpan.
         }
@@ -306,8 +317,8 @@ export default function ClosingsScreen() {
       title="Closing harian dan bulanan"
       subtitle={isOwner ? "Memantau riwayat closing dan rekap selisih kas outlet." : "Periksa selisih kas sebelum periode ditutup."}
       roleLabel={roleLabel}
-      outletLabel={selection.activeOutletId || 'Outlet'}
-      scopeLabel={selection.activeOutletId || 'Outlet'}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
       contentStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadClosings} />}
     >
@@ -411,11 +422,11 @@ export default function ClosingsScreen() {
         {mode === 'cash' ? (
           <Card style={styles.formCard}>
             <Text style={styles.sectionTitle}>Modal Awal (Cash Opening)</Text>
-            <Input
-              label="Periode (YYYY-MM-DD)"
+            <DateField
+              label="Periode"
               value={periodKey}
-              onChangeText={setPeriodKey}
-              placeholder="2026-11-17"
+              onChange={setPeriodKey}
+              placeholder="Pilih tanggal periode"
             />
             <Input
               label="Uang Muka (Rp)"
@@ -435,11 +446,11 @@ export default function ClosingsScreen() {
         ) : (
           <Card style={styles.formCard}>
             <Text style={styles.sectionTitle}>Rekonsiliasi Kas Harian</Text>
-            <Input
-              label="Periode (YYYY-MM-DD)"
+            <DateField
+              label="Periode"
               value={periodKey}
-              onChangeText={setPeriodKey}
-              placeholder="2026-11-17"
+              onChange={setPeriodKey}
+              placeholder="Pilih tanggal periode"
             />
             <Input
               label="Kas Fisik (Rp)"
@@ -619,7 +630,6 @@ export default function ClosingsScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    padding: spacing.lg,
     gap: spacing.md,
   },
   innerContent: {

@@ -49,7 +49,8 @@ export async function downloadExportFile(fileSystem, filename, bytes, mimeType) 
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    // Jangan revoke sekarang: layar konfirmasi masih memakai URL ini untuk bagikan/unduh ulang.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     return { uri: url, savedToDevice: true };
   }
 

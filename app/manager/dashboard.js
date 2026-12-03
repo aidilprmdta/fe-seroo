@@ -12,12 +12,8 @@ import {
 } from "react-native";
 import { useAuth } from "../../src/auth/AuthContext";
 import { ROUTES } from "../../src/auth/routePolicy";
-import LogoutButton from "../../src/components/LogoutButton";
+import AppShell from "../../src/components/AppShell";
 import Notice from "../../src/components/Notice";
-import PrimaryButton from "../../src/components/PrimaryButton";
-import ProfileButton from "../../src/components/ProfileButton";
-import ScreenFrame from "../../src/components/ScreenFrame";
-import FadeIn from "../../src/components/FadeIn";
 import Badge from "../../src/components/Badge";
 import BarChart from "../../src/components/BarChart";
 import { createDashboardApi } from "../../src/dashboard/api";
@@ -193,36 +189,19 @@ export default function ManagerDashboardScreen() {
   const chartTotal = chartSeries.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <ScreenFrame animated={false}>
-      <FadeIn style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Top Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTextCol}>
-            <Text style={styles.eyebrow}>Seroo · Manager Operasional</Text>
-            <Text style={styles.title}>Dashboard Manager</Text>
-            <Text style={styles.subtitle}>
-              {user?.name} · {outletLabel} ({selectedOutlet?.outletCode})
-            </Text>
-          </View>
-          <View style={styles.headerBtnCol}>
-            {memberships.length > 1 ? (
-              <PrimaryButton
-                label="Ganti Outlet"
-                secondary
-                onPress={() => router.push(ROUTES.selectOutlet)}
-              />
-            ) : null}
-            <ProfileButton />
-            <LogoutButton />
-          </View>
-        </View>
-
-        {authNotice ? <Notice variant="info">{authNotice}</Notice> : null}
-        {error ? <Notice variant="danger">{error}</Notice> : null}
+    <AppShell
+      navRole="manager"
+      active="beranda"
+      roleLabel="Manager"
+      title="Dashboard Manager"
+      subtitle={`${user?.name ?? ""} · ${outletLabel}${
+        selectedOutlet?.outletCode ? ` (${selectedOutlet.outletCode})` : ""
+      }`}
+      outletLabel={outletLabel}
+      contentStyle={styles.container}
+    >
+      {authNotice ? <Notice variant="info">{authNotice}</Notice> : null}
+      {error ? <Notice variant="danger">{error}</Notice> : null}
 
         {/* Quick Action Navigation Grid */}
         <View style={styles.quickActionBox}>
@@ -236,14 +215,15 @@ export default function ManagerDashboardScreen() {
               { label: "Pengeluaran", route: ROUTES.expenses },
               { label: "Catatan Waste", route: ROUTES.waste },
               { label: "Laporan Kehilangan", route: ROUTES.lossReports },
-              { label: "Ketersediaan Menu", onPress: loadProductAvailability },
+              { label: "Ketersediaan Menu", route: ROUTES.managerAvailability },
+              ...(memberships.length > 1
+                ? [{ label: "Ganti Outlet", route: ROUTES.selectOutlet }]
+                : []),
             ].map((action) => (
               <Pressable
                 key={action.label}
                 accessibilityRole="button"
-                onPress={
-                  action.route ? () => router.push(action.route) : action.onPress
-                }
+                onPress={() => router.push(action.route)}
                 style={({ pressed }) => [
                   styles.actionBtn,
                   action.highlight && styles.actionBtnHighlight,
@@ -645,53 +625,12 @@ export default function ManagerDashboardScreen() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
-      </FadeIn>
-    </ScreenFrame>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  container: {
-    padding: spacing.md,
-    paddingBottom: spacing.xl,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  headerTextCol: {
-    flex: 1,
-    minWidth: 220,
-  },
-  headerBtnCol: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    alignItems: "center",
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.textPrimary,
-    marginTop: 2,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
+  container: { gap: spacing.md },
   quickActionBox: {
     backgroundColor: colors.surface,
     borderRadius: 8,

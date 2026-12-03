@@ -285,6 +285,7 @@ export default function ManagerTransactionsScreen() {
       title="Riwayat transaksi outlet"
       subtitle="Semua transaksi pada outlet yang ditugaskan."
       outletLabel={outletLabel}
+      contentStyle={styles.stack}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -453,6 +454,9 @@ export default function ManagerTransactionsScreen() {
   );
 }
 const styles = StyleSheet.create({
+  stack: {
+    gap: spacing.md,
+  },
   summaryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -460,7 +464,8 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flexGrow: 1,
-    flexBasis: "47%",
+    flexBasis: 200,
+    minWidth: 160,
     padding: spacing.md,
     backgroundColor: colors.light.surface,
     borderRadius: radii.md,
@@ -486,8 +491,8 @@ const styles = StyleSheet.create({
   },
   filterGroup: {
     flexGrow: 1,
-    flexBasis: "30%",
-    minWidth: 180,
+    flexBasis: 260,
+    minWidth: 200,
     gap: spacing.xs,
   },
   filterLabel: {
