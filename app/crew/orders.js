@@ -4,6 +4,7 @@ import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, 
 import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
+import { getOutletLabel } from '../../src/auth/routePolicy';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
@@ -35,9 +36,10 @@ function statusVariant(order) {
 }
 
 export default function CrewOrdersScreen() {
-  const { selection, apiRequest } = useAuth();
+  const { user, selection, apiRequest } = useAuth();
   const router = useRouter();
   const outletId = selection?.activeOutletId;
+  const outletLabel = getOutletLabel(user, outletId);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -102,8 +104,8 @@ export default function CrewOrdersScreen() {
       title="Pesanan Saya"
       subtitle="Riwayat pesanan yang tercatat di outlet aktif."
       roleLabel="CREW · OUTLET"
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
       contentStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
     >

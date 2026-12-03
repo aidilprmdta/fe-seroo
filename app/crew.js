@@ -6,7 +6,6 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { ROUTES } from '../src/auth/routePolicy';
 import { createOrdersApi } from '../src/api/orders';
-import { createShiftHandoverApi } from '../src/shift-handover/api';
 import { createApiRequestWrapper } from '../src/api/api';
 import { computeDailyCrewStats } from '../src/pos/dashboardStats';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
@@ -31,7 +30,6 @@ export default function CrewScreen() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [pendingHandovers, setPendingHandovers] = useState(null);
 
   // Jam berjalan: sumber waktu perangkat, diperbarui tiap 30 detik.
   useEffect(() => {
@@ -77,36 +75,10 @@ export default function CrewScreen() {
     return () => { cancelled = true; };
   }, [ordersApi, outlet?.outletId, user?.id, selection?.activeOutletId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const activeOutletId = selection?.activeOutletId;
-    async function loadHandovers() {
-      if (!activeOutletId) {
-        if (!cancelled) setPendingHandovers(null);
-        return;
-      }
-      try {
-        const api = createShiftHandoverApi({ request: createApiRequestWrapper(apiRequest) });
-        const handovers = await api.listPending(activeOutletId);
-        if (!cancelled) setPendingHandovers(handovers.length);
-      } catch {
-        if (!cancelled) setPendingHandovers(null);
-      }
-    }
-    loadHandovers();
-    return () => { cancelled = true; };
-  }, [apiRequest, selection?.activeOutletId]);
-
   const shiftClock = now.toLocaleTimeString('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const handoverHint =
-    pendingHandovers === null
-      ? 'Status serah terima belum dapat dimuat'
-      : pendingHandovers === 0
-      ? 'Tidak ada serah terima tertunda'
-      : `${pendingHandovers} serah terima menunggu konfirmasi Manager`;
 
   return (
     <AppShell
@@ -123,10 +95,6 @@ export default function CrewScreen() {
           <Text style={styles.shiftBadgeText}>SHIFT BERJALAN</Text>
         </View>
         <Text style={styles.shiftTitle}>Shift berjalan · {shiftClock}</Text>
-        <Text style={styles.shiftHint}>{handoverHint}</Text>
-        <TouchableOpacity onPress={() => router.push(ROUTES.crewShiftHandover)}>
-          <Text style={styles.shiftLink}>Serah terima →</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.metrics}>
@@ -207,18 +175,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.light.textPrimary,
     marginTop: spacing.xs,
-  },
-  shiftHint: {
-    ...typography.fontFamily.regular,
-    fontSize: 9,
-    color: colors.light.textSecondary,
-  },
-  shiftLink: {
-    ...typography.fontFamily.semibold,
-    fontWeight: typography.weights.semibold,
-    fontSize: 10,
-    color: colors.light.primary,
-    alignSelf: 'flex-end',
   },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
   metricCard: {

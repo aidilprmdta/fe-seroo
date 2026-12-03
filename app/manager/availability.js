@@ -22,6 +22,7 @@ import { useAuth } from '../../src/auth/AuthContext';
 import { useResponsive } from '../../src/theme/responsive';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import { createCatalogApi } from '../../src/api/catalog';
+import { createApiRequestWrapper } from '../../src/api/api';
 import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
 import Notice from '../../src/components/Notice';
@@ -41,7 +42,7 @@ export default function ManagerAvailabilityScreen() {
   const [busy, setBusy] = useState(() => new Set());
 
   const catalogApi = useMemo(
-    () => createCatalogApi({ request: apiRequest }),
+    () => createCatalogApi({ request: createApiRequestWrapper(apiRequest) }),
     [apiRequest],
   );
 

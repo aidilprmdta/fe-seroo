@@ -7,7 +7,6 @@ export const ROUTES = {
   crewPos: "/crew/pos",
   crewOrders: "/crew/orders",
   crewShopeeFood: "/crew/shopee-food",
-  crewShiftHandover: "/crew/shift-handover",
   crewReceiptPreview: "/crew/receipt-preview",
   crewQrisVerify: "/crew/qris-verify",
   crewTransactionDetail: "/crew/transaction-detail",
@@ -17,7 +16,6 @@ export const ROUTES = {
   managerCashDifference: "/manager/cash-difference",
   managerAudit: "/manager/audit",
   managerAvailability: "/manager/availability",
-  managerShiftHandover: "/manager/shift-handover",
   owner: "/owner/dashboard",
   adminCatalog: "/admin/catalog",
   adminAccounts: "/admin/accounts",
@@ -105,6 +103,12 @@ export function getSelectedMembership(memberships, outletId) {
   );
 }
 
+// Nama outlet untuk ditampilkan di UI. Id (cuid) hanya untuk request, bukan label.
+export function getOutletLabel(user, outletId, fallback = "Outlet") {
+  const membership = getSelectedMembership(user?.memberships, outletId);
+  return membership?.outletName || fallback;
+}
+
 export function isAllowedRoute(pathname, memberships, context) {
   if (pathname === ROUTES.login) {
     return false;
@@ -159,7 +163,6 @@ export function isAllowedRoute(pathname, memberships, context) {
     ROUTES.crewReceiptPreview,
     ROUTES.crewTransactionDetail,
     ROUTES.crewCancelRequest,
-    ROUTES.crewShiftHandover,
   ];
   if (crewScreenRoutes.includes(pathname)) {
     const membership = getSelectedMembership(

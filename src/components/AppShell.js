@@ -56,7 +56,6 @@ export const NAV = {
       { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
       { key: 'permintaan', label: 'Permintaan stok', icon: 'arrow-up-circle-outline', route: '/stock-requests' },
       { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
-      { key: 'shift', label: 'Serah Terima', icon: 'return-down-back-outline', route: '/manager/shift-handover' },
     ],
   },
   ownerMitra: {

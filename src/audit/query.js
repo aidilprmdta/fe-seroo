@@ -25,20 +25,21 @@ export const AUDIT_PERIODS = [
   { value: "ALL", label: "Semua" },
 ];
 
+// Nilai `value` harus sama dengan resourceType yang benar-benar ditulis backend,
+// jika tidak filter akan selalu kosong.
 export const AUDIT_MODULES = [
   { value: "", label: "Semua modul" },
   { value: "Order", label: "Transaksi" },
+  { value: "OrderItem", label: "Item transaksi" },
   { value: "Expense", label: "Pengeluaran" },
   { value: "ClosingRecord", label: "Closing" },
-  { value: "InventoryItem", label: "Inventaris" },
+  { value: "CashOpening", label: "Kas awal" },
+  { value: "StockMovement", label: "Pergerakan stok" },
+  { value: "OutletStockRequest", label: "Permintaan stok" },
   { value: "WasteRecord", label: "Waste" },
   { value: "LossReport", label: "Kehilangan" },
   { value: "OutletProductAvailability", label: "Ketersediaan menu" },
-  { value: "StockRequest", label: "Permintaan stok" },
   { value: "Report", label: "Laporan" },
-  { value: "OutletStockTransfer", label: "Transfer stok" },
-  { value: "ShiftHandover", label: "Serah terima" },
-  { value: "User", label: "Akun" },
 ];
 
 export const AUDIT_OUTCOMES = [
@@ -63,8 +64,17 @@ const ACTION_LABELS = {
   CASH_OPENING_RECORDED: "Kas awal shift dicatat",
   CASH_DIFFERENCE_REVIEWED: "Selisih kas diperiksa",
   STOCK_REQUEST_CREATED: "Permintaan stok dibuat",
+  STOCK_REQUEST_REPLAYED: "Permintaan stok dikirim ulang",
+  STOCK_REQUEST_APPROVED: "Permintaan stok disetujui",
+  STOCK_REQUEST_REJECTED: "Permintaan stok ditolak",
+  STOCK_REQUEST_DECISION_REPLAYED: "Keputusan permintaan stok dikirim ulang",
+  STOCK_RECEIVED: "Stok masuk dicatat",
+  STOCK_ADJUSTED: "Stok disesuaikan",
+  STOCK_MOVEMENT_REPLAYED: "Pergerakan stok dikirim ulang",
   WASTE_RECORDED: "Waste dicatat",
   LOSS_REPORT_CREATED: "Laporan kehilangan dibuat",
+  LOSS_REPORT_CONFIRMED: "Laporan kehilangan dikonfirmasi",
+  LOSS_REPORT_REJECTED: "Laporan kehilangan ditolak",
   PRODUCT_AVAILABILITY_ENABLED: "Menu diaktifkan",
   PRODUCT_AVAILABILITY_DISABLED: "Menu dinonaktifkan",
   REPORT_EXPORTED: "Laporan diekspor",

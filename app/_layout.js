@@ -80,7 +80,6 @@ function GuardedStack() {
             <Stack.Screen name="crew/receipt-preview" />
             <Stack.Screen name="crew/transaction-detail" />
             <Stack.Screen name="crew/cancel-request" />
-            <Stack.Screen name="crew/shift-handover" />
           </Stack.Protected>
 
           <Stack.Protected
@@ -144,7 +143,20 @@ function GuardedStack() {
             <Stack.Screen name="manager/dashboard" />
             <Stack.Screen name="manager/transactions" />
             <Stack.Screen name="manager/cash-difference" />
+          </Stack.Protected>
+
+          {/* Audit & ketersediaan juga dibuka untuk Owner Mitra, jadi guard-nya sendiri. */}
+          <Stack.Protected
+            guard={isAllowedRoute(ROUTES.managerAudit, memberships, selection)}
+            redirectTo={landingRoute}
+          >
             <Stack.Screen name="manager/audit" />
+          </Stack.Protected>
+
+          <Stack.Protected
+            guard={isAllowedRoute(ROUTES.managerAvailability, memberships, selection)}
+            redirectTo={landingRoute}
+          >
             <Stack.Screen name="manager/availability" />
           </Stack.Protected>
 

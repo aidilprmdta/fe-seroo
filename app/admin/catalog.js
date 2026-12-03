@@ -1,5 +1,12 @@
+// AdminCatalogScreen — Master menu Seroo (Owner Pusat / Admin Pusat)
+// Figma: 07 · Owner Pusat · Handphone
+//   02 · Owner Pusat · Master katalog  -> daftar ringkas + tombol Tambah produk
+//   03 · Owner Pusat · Atur harga dan varian -> modal harga per produk
+//
+// Aturan bisnis: nama produk, ukuran, dan harga dikelola Owner Pusat dan berlaku
+// global; Manager hanya mengatur ketersediaan menu per outlet (layar terpisah).
+
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Icon from '../../src/components/Icon';
 import {
   ActivityIndicator,
   Image,
@@ -15,13 +22,23 @@ import { useAuth } from "../../src/auth/AuthContext";
 import Notice from "../../src/components/Notice";
 import PrimaryButton from "../../src/components/PrimaryButton";
 import AppShell from "../../src/components/AppShell";
+import Badge from "../../src/components/Badge";
 import { createCatalogAdminApi } from "../../src/catalog/api";
+import {
+  activeProducts,
+  priceColumn,
+  productPriceLine,
+  sizeLine,
+  toppingSummary,
+} from "../../src/catalog/format";
 import { colors, spacing, typography, radii } from "../../src/theme/tokens";
 
-function formatRupiah(value) {
-  if (value === null || value === undefined) return "0";
-  const num = Math.round(Number(value));
-  return num.toLocaleString("id-ID");
+function changedVariants(product, priceInputs) {
+  return (product?.variants ?? []).filter((variant) => {
+    const raw = priceInputs[variant.id];
+    if (raw === undefined || raw === "") return false;
+    return Number(raw) !== Math.round(Number(variant.price) || 0);
+  });
 }
 
 export default function AdminCatalogScreen() {
@@ -39,7 +56,7 @@ export default function AdminCatalogScreen() {
   const [successMsg, setSuccessMsg] = useState(null);
   const [catalog, setCatalog] = useState({ products: [], addOns: [] });
 
-  // Modal states for creating product
+  // Modal tambah produk
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [prodName, setProdName] = useState("");
   const [prodCategory, setProdCategory] = useState("Minuman");
@@ -49,11 +66,17 @@ export default function AdminCatalogScreen() {
   const [lrgPrice, setLrgPrice] = useState("13000");
   const [savingProduct, setSavingProduct] = useState(false);
 
-  // Modal states for updating price
-  const [showEditPriceModal, setShowEditPriceModal] = useState(false);
-  const [selectedVariant, setSelectedVariant] = useState(null);
-  const [editPriceInput, setEditPriceInput] = useState("");
+  // Modal atur harga & varian
+  const [priceProduct, setPriceProduct] = useState(null);
+  const [priceInputs, setPriceInputs] = useState({});
   const [savingPrice, setSavingPrice] = useState(false);
+
+  // Modal ganti gambar & konfirmasi hapus
+  const [imageProduct, setImageProduct] = useState(null);
+  const [imageInput, setImageInput] = useState("");
+  const [savingImage, setSavingImage] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -71,6 +94,87 @@ export default function AdminCatalogScreen() {
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
+
+  // Topping dikelompokkan per harga, seperti panel "Harga topping" di Figma.
+  const toppingText = useMemo(
+    () => toppingSummary(catalog.addOns),
+    [catalog.addOns],
+  );
+
+  const products = useMemo(
+    () => activeProducts(catalog.products),
+    [catalog.products],
+  );
+
+  const openPriceEditor = useCallback((product) => {
+    setError(null);
+    setSuccessMsg(null);
+    setPriceInputs(
+      Object.fromEntries(
+        (product.variants ?? []).map((variant) => [
+          variant.id,
+          String(Math.round(Number(variant.price) || 0)),
+        ]),
+      ),
+    );
+    setPriceProduct(product);
+  }, []);
+
+  const closePriceEditor = useCallback(() => {
+    setPriceProduct(null);
+    setPriceInputs({});
+  }, []);
+
+  const openImageEditor = useCallback((product) => {
+    setError(null);
+    setSuccessMsg(null);
+    setImageInput(product.imageUrl ?? "");
+    setImageProduct(product);
+  }, []);
+
+  const closeImageEditor = useCallback(() => {
+    setImageProduct(null);
+    setImageInput("");
+  }, []);
+
+  const handleSaveImage = async () => {
+    if (!imageProduct) return;
+    const imageUrl = imageInput.trim();
+    setSavingImage(true);
+    setError(null);
+    try {
+      await api.updateProduct(imageProduct.id, { imageUrl });
+      closeImageEditor();
+      setSuccessMsg(
+        imageUrl
+          ? "Link gambar produk berhasil diperbarui."
+          : "Gambar produk berhasil dihapus.",
+      );
+      await loadCatalog();
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui gambar produk.");
+    } finally {
+      setSavingImage(false);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deleteTarget) return;
+    setDeletingProduct(true);
+    setError(null);
+    try {
+      await api.updateProduct(deleteTarget.id, { isActive: false });
+      setDeleteTarget(null);
+      setSuccessMsg(
+        `${deleteTarget.name} dihapus dari daftar menu dan katalog POS.`,
+      );
+      await loadCatalog();
+    } catch (err) {
+      setError(err.message || "Gagal menghapus produk.");
+    } finally {
+      setDeletingProduct(false);
+    }
+  };
 
   const handleCreateProduct = async () => {
     if (!prodName.trim()) {
@@ -103,16 +207,31 @@ export default function AdminCatalogScreen() {
     }
   };
 
-  const handleUpdatePrice = async () => {
-    if (!selectedVariant || !editPriceInput.trim()) return;
+  const handleSavePrices = async () => {
+    if (!priceProduct) return;
+    for (const variant of priceProduct.variants ?? []) {
+      const raw = priceInputs[variant.id];
+      if (raw === undefined || raw === "") {
+        setError(`Harga ${variant.name} wajib diisi.`);
+        return;
+      }
+      if (!Number.isFinite(Number(raw)) || Number(raw) < 0) {
+        setError(`Harga ${variant.name} harus berupa angka 0 atau lebih.`);
+        return;
+      }
+    }
+    const changes = changedVariants(priceProduct, priceInputs);
+    if (changes.length === 0) {
+      setError("Tidak ada harga yang berubah.");
+      return;
+    }
     setSavingPrice(true);
     setError(null);
     try {
-      await api.updateVariant(selectedVariant.id, {
-        price: editPriceInput.trim(),
-      });
-      setShowEditPriceModal(false);
-      setSelectedVariant(null);
+      for (const variant of changes) {
+        await api.updateVariant(variant.id, { price: priceInputs[variant.id] });
+      }
+      closePriceEditor();
       setSuccessMsg("Harga varian berhasil diperbarui dan berlaku di seluruh outlet.");
       await loadCatalog();
     } catch (err) {
@@ -122,106 +241,149 @@ export default function AdminCatalogScreen() {
     }
   };
 
+  const hasPriceChanges = changedVariants(priceProduct, priceInputs).length > 0;
+
   return (
     <AppShell
       navRole="ownerPusat"
       active="menu"
-      title="Manajemen Menu & Harga Brand"
-      subtitle="Pengaturan menu dan harga berlaku terpusat untuk seluruh outlet."
+      title="Master menu Seroo"
+      subtitle="Produk dan ukuran dikelola pusat. Harga berlaku sebagai master dan tersimpan sebagai snapshot."
       roleLabel="OWNER PUSAT"
       outletLabel="AKSES GLOBAL"
       scopeLabel="AKSES GLOBAL"
     >
       <View style={styles.container}>
-        <View style={styles.toolbar}>
-          <Text style={styles.sectionTitle}>Katalog Brand</Text>
-          <PrimaryButton
-            label="+ Tambah Menu Baru"
-            onPress={() => {
-              setError(null);
-              setSuccessMsg(null);
-              setShowAddProductModal(true);
-            }}
-          />
-        </View>
-
-        {/* Brand Control Notice Banner */}
-        <View style={styles.brandBanner}>
-          <Icon name="star-outline" size={22} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.brandTitle}>Otoritas Brand Owner / Admin Pusat</Text>
-            <Text style={styles.brandSubtitle}>
-              Pengaturan menu, varian ukuran, dan harga jual dikontrol secara terpusat oleh Brand Owner. Mitra outlet tidak dapat mengubah harga atau menu sendiri untuk menjaga konsistensi brand Seroo.
-            </Text>
-          </View>
-        </View>
-
         {authNotice ? <Notice type="info">{authNotice}</Notice> : null}
         {error ? <Notice type="error">{error}</Notice> : null}
         {successMsg ? <Notice type="success">{successMsg}</Notice> : null}
 
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Memuat katalog menu terpusat...</Text>
+            <ActivityIndicator size="large" color={colors.light.primary} />
+            <Text style={styles.loadingText}>Memuat master menu...</Text>
           </View>
         ) : (
           <>
-            {/* Products & Variants Section */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Daftar Menu Produk ({catalog.products.length})</Text>
-              {catalog.products.length === 0 ? (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyText}>Belum ada menu produk terdaftar.</Text>
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
+                  {products.length} menu minuman
+                </Text>
+                <PrimaryButton
+                  label="Tambah produk"
+                  onPress={() => {
+                    setError(null);
+                    setSuccessMsg(null);
+                    setShowAddProductModal(true);
+                  }}
+                />
+              </View>
+
+              {products.length === 0 ? (
+                <Text style={styles.emptyText}>Belum ada menu produk terdaftar.</Text>
+              ) : isWide ? (
+                <View style={styles.table}>
+                  <View style={[styles.row, styles.rowFirst, styles.tableHeadRow]}>
+                    <Text style={[styles.colName, styles.colHead]}>Produk</Text>
+                    <Text style={[styles.colSize, styles.colHead]}>Ukuran</Text>
+                    <Text style={[styles.colStatus, styles.colHead]}>Status</Text>
+                    <Text style={[styles.colPrice, styles.colHead]}>Harga</Text>
+                    <Text style={[styles.colActions, styles.colHead]}>Aksi</Text>
+                  </View>
+                  {products.map((product) => (
+                    <View key={product.id} style={styles.row}>
+                      <Text style={styles.colName} numberOfLines={1}>
+                        {product.name}
+                      </Text>
+                      <Text style={styles.colSize} numberOfLines={1}>
+                        {sizeLine(product)}
+                      </Text>
+                      <View style={styles.colStatus}>
+                        <Badge
+                          variant={product.isActive ? "success" : "danger"}
+                          size="sm"
+                          label={product.isActive ? "AKTIF" : "NONAKTIF"}
+                        />
+                      </View>
+                      <Text style={styles.colPrice} numberOfLines={1}>
+                        {priceColumn(product)}
+                      </Text>
+                      <View style={styles.colActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Atur harga ${product.name}`}
+                          onPress={() => openPriceEditor(product)}
+                        >
+                          <Text style={styles.editLink}>Harga</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ganti gambar ${product.name}`}
+                          onPress={() => openImageEditor(product)}
+                        >
+                          <Text style={styles.editLink}>Gambar</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Hapus ${product.name}`}
+                          onPress={() => setDeleteTarget(product)}
+                        >
+                          <Text style={styles.deleteLink}>Hapus</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
                 </View>
               ) : (
-                <View style={isWide ? styles.grid : styles.col}>
-                  {catalog.products.map((product) => (
-                    <View key={product.id} style={styles.productCard}>
-                      <View style={styles.cardHeader}>
-                        {product.imageUrl ? (
-                          <Image
-                            source={{ uri: product.imageUrl }}
-                            style={styles.productThumbnail}
-                            resizeMode="cover"
-                          />
-                        ) : null}
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.productName}>{product.name}</Text>
-                          <Text style={styles.categoryBadge}>{product.category || "Minuman"}</Text>
+                <View style={styles.table}>
+                  {products.map((product, index) => (
+                    <View
+                      key={product.id}
+                      style={[styles.row, styles.rowNarrow, index === 0 && styles.rowFirst]}
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Atur harga ${product.name}`}
+                        onPress={() => openPriceEditor(product)}
+                        style={styles.rowTopLine}
+                      >
+                        <View style={styles.rowMain}>
+                          <Text style={styles.rowName} numberOfLines={1}>
+                            {product.name}
+                          </Text>
+                          <Text style={styles.rowMeta} numberOfLines={1}>
+                            {productPriceLine(product)}
+                          </Text>
                         </View>
-                      </View>
-                      {product.description ? (
-                        <Text style={styles.descText}>{product.description}</Text>
-                      ) : null}
-
-                      <Text style={styles.variantsLabel}>Varian & Harga Resmi (Seluruh Outlet):</Text>
-                      <View style={styles.variantList}>
-                        {product.variants.map((variant) => (
-                          <View key={variant.id} style={styles.variantRow}>
-                            <View>
-                              <Text style={styles.variantName}>{variant.name}</Text>
-                              <Text style={styles.variantPrice}>
-                                Rp {formatRupiah(variant.price)}
-                              </Text>
-                            </View>
-                            <View style={styles.variantActionRow}>
-                              <View style={{ width: 80 }} />
-                              <Pressable
-                                style={styles.editPriceBtn}
-                                onPress={() => {
-                                  setSelectedVariant(variant);
-                                  setEditPriceInput(variant.price);
-                                  setError(null);
-                                  setSuccessMsg(null);
-                                  setShowEditPriceModal(true);
-                                }}
-                              >
-                                <Text style={styles.editPriceBtnText}>Ubah Harga</Text>
-                              </Pressable>
-                            </View>
-                          </View>
-                        ))}
+                        <Badge
+                          variant={product.isActive ? "success" : "danger"}
+                          size="sm"
+                          label={product.isActive ? "AKTIF" : "NONAKTIF"}
+                        />
+                      </Pressable>
+                      <View style={styles.rowActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Atur harga ${product.name}`}
+                          onPress={() => openPriceEditor(product)}
+                        >
+                          <Text style={styles.editLink}>Harga</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ganti gambar ${product.name}`}
+                          onPress={() => openImageEditor(product)}
+                        >
+                          <Text style={styles.editLink}>Gambar</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Hapus ${product.name}`}
+                          onPress={() => setDeleteTarget(product)}
+                        >
+                          <Text style={styles.deleteLink}>Hapus</Text>
+                        </Pressable>
                       </View>
                     </View>
                   ))}
@@ -229,22 +391,20 @@ export default function AdminCatalogScreen() {
               )}
             </View>
 
-            {/* Add-Ons Section */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Topping & Add-On ({catalog.addOns.length})</Text>
-              <View style={styles.addOnBox}>
-                {catalog.addOns.map((addOn) => (
-                  <View key={addOn.id} style={styles.addOnRow}>
-                    <Text style={styles.addOnName}>{addOn.name}</Text>
-                    <Text style={styles.addOnPrice}>+ Rp {formatRupiah(addOn.price)}</Text>
-                  </View>
-                ))}
-              </View>
+            <View style={styles.footerBand}>
+              <Text style={styles.footerBandText}>
+                Semua topping berlaku untuk seluruh produk:{" "}
+                {catalog.addOns.length
+                  ? catalog.addOns.map((addOn) => addOn.name).join(" · ")
+                  : "belum ada topping terdaftar"}
+                . Harga add-on menunggu konfirmasi. Manager hanya mengatur
+                ketersediaan per outlet.
+              </Text>
             </View>
           </>
         )}
 
-        {/* Modal Tambah Menu */}
+        {/* Modal Tambah produk */}
         <Modal
           visible={showAddProductModal}
           transparent
@@ -253,12 +413,12 @@ export default function AdminCatalogScreen() {
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalBox}>
-              <Text style={styles.modalTitle}>Tambah Menu Produk Brand</Text>
+              <Text style={styles.modalTitle}>Tambah produk</Text>
               <Text style={styles.modalSubtitle}>
-                Menu baru akan langsung tersedia di katalog POS seluruh outlet mitra.
+                Produk baru langsung masuk katalog POS seluruh outlet mitra.
               </Text>
 
-              <Text style={styles.fieldLabel}>Nama Produk *</Text>
+              <Text style={styles.fieldLabel}>Nama produk *</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Contoh: Kopi Tarik Pandan"
@@ -274,7 +434,7 @@ export default function AdminCatalogScreen() {
                 onChangeText={setProdCategory}
               />
 
-              <Text style={styles.fieldLabel}>Deskripsi Produk</Text>
+              <Text style={styles.fieldLabel}>Deskripsi produk</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Deskripsi singkat produk"
@@ -282,10 +442,10 @@ export default function AdminCatalogScreen() {
                 onChangeText={setProdDesc}
               />
 
-              <Text style={styles.fieldLabel}>URL Gambar / Foto Menu (Opsional)</Text>
+              <Text style={styles.fieldLabel}>URL gambar menu (opsional)</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Contoh: https://.../kopi.jpg"
+                placeholder="https://..."
                 value={prodImageUrl}
                 onChangeText={setProdImageUrl}
                 autoCapitalize="none"
@@ -293,7 +453,7 @@ export default function AdminCatalogScreen() {
               />
 
               <View style={styles.priceRow}>
-                <View style={{ flex: 1, marginRight: spacing.sm }}>
+                <View style={styles.priceCol}>
                   <Text style={styles.fieldLabel}>Harga Regular (Rp) *</Text>
                   <TextInput
                     style={styles.input}
@@ -302,7 +462,7 @@ export default function AdminCatalogScreen() {
                     onChangeText={setRegPrice}
                   />
                 </View>
-                <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                <View style={styles.priceCol}>
                   <Text style={styles.fieldLabel}>Harga Large (Rp) *</Text>
                   <TextInput
                     style={styles.input}
@@ -320,7 +480,7 @@ export default function AdminCatalogScreen() {
                   onPress={() => setShowAddProductModal(false)}
                 />
                 <PrimaryButton
-                  label={savingProduct ? "Menyimpan..." : "Simpan Menu"}
+                  label={savingProduct ? "Menyimpan..." : "Simpan produk"}
                   disabled={savingProduct}
                   onPress={handleCreateProduct}
                 />
@@ -329,39 +489,163 @@ export default function AdminCatalogScreen() {
           </View>
         </Modal>
 
-        {/* Modal Ubah Harga */}
+
+        {/* Modal ganti link gambar */}
         <Modal
-          visible={showEditPriceModal}
+          visible={Boolean(imageProduct)}
           transparent
           animationType="fade"
-          onRequestClose={() => setShowEditPriceModal(false)}
+          onRequestClose={closeImageEditor}
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalBox}>
-              <Text style={styles.modalTitle}>Ubah Harga Resmi Varian</Text>
+              <Text style={styles.modalTitle}>Ganti gambar produk</Text>
               <Text style={styles.modalSubtitle}>
-                Varian: {selectedVariant?.name}. Perubahan ini akan segera berlaku di seluruh outlet.
+                Tempel link gambar menu. Kosongkan lalu simpan untuk menghapus gambar.
               </Text>
 
-              <Text style={styles.fieldLabel}>Harga Baru (Rp) *</Text>
+              <Text style={styles.fieldLabel}>Link gambar</Text>
               <TextInput
                 style={styles.input}
-                keyboardType="numeric"
-                value={editPriceInput}
-                onChangeText={setEditPriceInput}
+                placeholder="https://..."
+                value={imageInput}
+                onChangeText={setImageInput}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
 
-              <View style={styles.modalActionRow}>
+              {imageInput.trim() ? (
+                <Image
+                  source={{ uri: imageInput.trim() }}
+                  style={styles.imagePreview}
+                  resizeMode="cover"
+                />
+              ) : null}
+
+              <View style={styles.modalActionCol}>
+                <PrimaryButton
+                  label={savingImage ? "Menyimpan..." : "Simpan gambar"}
+                  disabled={savingImage}
+                  onPress={handleSaveImage}
+                />
+                <PrimaryButton label="Batal" secondary onPress={closeImageEditor} />
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Konfirmasi hapus produk */}
+        <Modal
+          visible={Boolean(deleteTarget)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setDeleteTarget(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalBox}>
+              <Text style={styles.modalTitle}>Hapus produk?</Text>
+              <Text style={styles.modalSubtitle}>
+                {deleteTarget?.name} akan dihapus dari daftar menu dan katalog POS
+                seluruh outlet. Riwayat transaksi yang sudah tercatat tetap tersimpan.
+              </Text>
+
+              <View style={styles.modalActionCol}>
+                <PrimaryButton
+                  label={deletingProduct ? "Menghapus..." : "Hapus produk"}
+                  disabled={deletingProduct}
+                  onPress={handleDeleteProduct}
+                />
                 <PrimaryButton
                   label="Batal"
                   secondary
-                  onPress={() => setShowEditPriceModal(false)}
+                  onPress={() => setDeleteTarget(null)}
                 />
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Modal atur harga dan varian */}
+        <Modal
+          visible={Boolean(priceProduct)}
+          transparent
+          animationType="fade"
+          onRequestClose={closePriceEditor}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalBox}>
+              <Text style={styles.modalTitle}>Atur harga menu</Text>
+              <Text style={styles.modalSubtitle}>
+                Harga resmi ditetapkan Owner Pusat. Perubahan harga tidak mengubah
+                transaksi historis.
+              </Text>
+
+              <Text style={styles.sectionLabel}>Konfigurasi produk</Text>
+
+              <Text style={styles.fieldLabel}>Produk</Text>
+              <View style={styles.productPill}>
+                {priceProduct?.imageUrl ? (
+                  <Image
+                    source={{ uri: priceProduct.imageUrl }}
+                    style={styles.productPillPhoto}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <Text style={styles.productPillName} numberOfLines={1}>
+                  {priceProduct?.name}
+                </Text>
+              </View>
+
+              <View style={styles.sizeChipRow}>
+                {(priceProduct?.variants ?? []).map((variant) => (
+                  <View key={variant.id} style={styles.sizeChip}>
+                    <Text style={styles.sizeChipText}>{variant.name}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.priceGrid}>
+                {(priceProduct?.variants ?? []).map((variant) => (
+                  <View key={variant.id} style={styles.priceGridCol}>
+                    <Text style={styles.fieldLabel}>Harga {variant.name}</Text>
+                    <TextInput
+                      style={styles.input}
+                      keyboardType="numeric"
+                      placeholder="Masukkan harga resmi"
+                      value={priceInputs[variant.id] ?? ""}
+                      onChangeText={(text) =>
+                        setPriceInputs((prev) => ({
+                          ...prev,
+                          [variant.id]: text.replace(/[^0-9]/g, ""),
+                        }))
+                      }
+                    />
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.snapshotBand}>
+                <Text style={styles.snapshotBandText}>
+                  Harga transaksi disimpan sesuai nilai saat transaksi dibuat.
+                </Text>
+              </View>
+
+              <Text style={styles.sectionLabel}>Topping / add-ons</Text>
+              <Text style={styles.ruleNote}>
+                Ketersediaan dan harga add-on masih menunggu konfirmasi.
+              </Text>
+              <View style={styles.toppingPanel}>
+                <Text style={styles.toppingPanelText}>{toppingText}</Text>
+              </View>
+              <Badge variant="warning" size="sm" label="MENUNGGU KONFIRMASI" />
+
+              <View style={styles.modalActionCol}>
                 <PrimaryButton
-                  label={savingPrice ? "Menyimpan..." : "Terapkan Harga"}
-                  disabled={savingPrice}
-                  onPress={handleUpdatePrice}
+                  label={savingPrice ? "Menyimpan..." : "Simpan harga"}
+                  disabled={savingPrice || !hasPriceChanges}
+                  onPress={handleSavePrices}
                 />
+                <PrimaryButton label="Batal" secondary onPress={closePriceEditor} />
               </View>
             </View>
           </View>
@@ -371,42 +655,10 @@ export default function AdminCatalogScreen() {
   );
 }
 
+
 const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
-  },
-  toolbar: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  brandBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.light.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  brandIcon: {
-    fontSize: 22,
-  },
-  brandTitle: {
-    ...typography.fontFamily.semibold,
-    fontWeight: typography.weights.semibold,
-    fontSize: 14,
-    color: colors.light.maroon,
-  },
-  brandSubtitle: {
-    ...typography.fontFamily.regular,
-    fontSize: 12,
-    color: colors.light.textPrimary,
-    marginTop: 2,
-    lineHeight: 18,
   },
   loadingBox: {
     padding: spacing.xl,
@@ -414,243 +666,183 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   loadingText: {
+    ...typography.fontFamily.regular,
     color: colors.light.textSecondary,
     fontSize: 14,
   },
-  section: {
-    gap: spacing.sm,
-  },
-  sectionTitle: {
-    ...typography.fontFamily.display,
-    fontSize: 18,
-    color: colors.light.textPrimary,
-  },
-  emptyCard: {
-    backgroundColor: colors.light.surface,
-    padding: spacing.lg,
-    borderRadius: radii.lg,
-    alignItems: "center",
-  },
-  emptyText: {
-    ...typography.fontFamily.regular,
-    color: colors.light.textSecondary,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
-  },
-  col: {
-    flexDirection: "column",
-    gap: spacing.md,
-  },
-  productCard: {
-    flex: 1,
-    minWidth: 300,
+  card: {
     backgroundColor: colors.light.surface,
     borderWidth: 1,
     borderColor: colors.light.border,
     borderRadius: radii.lg,
     padding: spacing.lg,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  cardHeader: {
+  cardHeaderRow: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "flex-start",
+    gap: spacing.md,
+    flexWrap: "wrap",
   },
-  productThumbnail: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    marginRight: spacing.sm,
-    backgroundColor: colors.light.surfaceMuted,
-  },
-  productName: {
+  cardTitle: {
     ...typography.fontFamily.semibold,
     fontWeight: typography.weights.semibold,
     fontSize: 16,
     color: colors.light.textPrimary,
   },
-  categoryBadge: {
-    ...typography.fontFamily.regular,
-    fontSize: 12,
-    color: colors.light.textSecondary,
-    marginTop: 2,
-  },
-  descText: {
+  emptyText: {
     ...typography.fontFamily.regular,
     fontSize: 13,
     color: colors.light.textSecondary,
   },
-  variantsLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.light.textPrimary,
-    marginTop: spacing.xs,
-  },
-  variantList: {
-    gap: spacing.xs,
-  },
-  variantRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: colors.light.surfaceSecondary,
-    padding: spacing.xs,
-    borderRadius: 6,
+  table: {
     borderWidth: 1,
     borderColor: colors.light.border,
+    borderRadius: radii.md,
+    overflow: "hidden",
   },
-  variantName: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.light.textPrimary,
-  },
-  variantPrice: {
-    fontSize: 12,
-    color: colors.primary,
-    fontWeight: "700",
-  },
-  editPriceBtn: {
-    backgroundColor: colors.light.surface,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  editPriceBtnText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  variantActionRow: {
-    flexDirection: "row",
-    gap: 6,
-    alignItems: "center",
-  },
-  recipeBtn: {
+  tableHeadRow: {
     backgroundColor: colors.light.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 4,
   },
-  recipeBtnText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.light.textPrimary,
-  },
-  recipeItemList: {
-    gap: 6,
-    marginBottom: spacing.sm,
-    maxHeight: 160,
-  },
-  recipeItemRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: colors.light.surfaceSecondary,
-    padding: spacing.xs,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-  },
-  recipeItemName: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.light.textPrimary,
-  },
-  recipeItemQty: {
+  colHead: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
     fontSize: 12,
-    color: colors.primary,
-    fontWeight: "700",
+    color: colors.light.textSecondary,
   },
-  removeRecipeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    backgroundColor: colors.light.dangerSurface,
+  colName: {
+    flex: 2.2,
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.medium,
+    fontSize: 13,
+    color: colors.light.textPrimary,
   },
-  removeRecipeBtnText: {
-    fontSize: 11,
-    fontWeight: "700",
+  colSize: {
+    flex: 1.1,
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    color: colors.light.textSecondary,
+  },
+  colStatus: {
+    flex: 0.8,
+    alignItems: "flex-start",
+  },
+  colPrice: {
+    flex: 1.6,
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.medium,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  colActions: {
+    flex: 1.4,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  editLink: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.primary,
+  },
+  deleteLink: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
     color: colors.light.danger,
   },
-  addRecipeBox: {
-    backgroundColor: colors.light.surfaceSecondary,
-    padding: spacing.sm,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    gap: 4,
-    marginTop: 4,
-  },
-  addRecipeBoxTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.light.textPrimary,
-    marginBottom: 4,
-  },
-  ingredientPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    backgroundColor: colors.light.surface,
-    marginRight: 6,
-  },
-  ingredientPillActive: {
-    borderColor: colors.primary,
+  footerBand: {
     backgroundColor: colors.light.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  ingredientPillText: {
+  footerBandText: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.light.textSecondary,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.light.divider,
+  },
+  rowFirst: {
+    borderTopWidth: 0,
+  },
+  rowNarrow: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: spacing.xs,
+  },
+  rowTopLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  rowActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+  },
+  rowMain: {
+    flex: 1,
+    gap: 2,
+  },
+  rowName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 14,
+    color: colors.light.textPrimary,
+  },
+  rowMeta: {
+    ...typography.fontFamily.regular,
     fontSize: 12,
     color: colors.light.textSecondary,
   },
-  ingredientPillTextActive: {
-    color: colors.primary,
-    fontWeight: "700",
+  ruleNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textTertiary,
   },
-  addIngredientBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 6,
-  },
-  addIngredientBtnText: {
-    color: colors.light.surface,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  addOnBox: {
-    backgroundColor: colors.light.surface,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    borderRadius: 8,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  addOnRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
-  },
-  addOnName: {
+  sectionLabel: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
     fontSize: 14,
-    fontWeight: "600",
+    color: colors.light.textPrimary,
+    marginTop: spacing.sm,
+  },
+  snapshotBand: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  snapshotBandText: {
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.medium,
+    fontSize: 12,
     color: colors.light.textPrimary,
   },
-  addOnPrice: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
+  priceGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  priceGridCol: {
+    flexBasis: "46%",
+    flexGrow: 1,
+    gap: spacing.xs,
   },
   modalBackdrop: {
     flex: 1,
@@ -663,42 +855,113 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 480,
     backgroundColor: colors.light.surface,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     padding: spacing.lg,
     gap: spacing.sm,
   },
   modalTitle: {
+    ...typography.fontFamily.display,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: typography.weights.bold,
     color: colors.light.textPrimary,
   },
   modalSubtitle: {
+    ...typography.fontFamily.regular,
     fontSize: 12,
     color: colors.light.textSecondary,
-    marginBottom: spacing.xs,
   },
   fieldLabel: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
     fontSize: 12,
-    fontWeight: "700",
     color: colors.light.textPrimary,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   input: {
     borderWidth: 1,
     borderColor: colors.light.border,
-    borderRadius: 6,
-    padding: spacing.sm,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
     fontSize: 14,
     color: colors.light.textPrimary,
   },
   priceRow: {
     flexDirection: "row",
+    gap: spacing.sm,
+  },
+  priceCol: {
+    flex: 1,
+  },
+  productPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+  },
+  productPillPhoto: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  imagePreview: {
+    width: "100%",
+    height: 140,
+    borderRadius: radii.md,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  productPillName: {
+    flex: 1,
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.medium,
+    fontSize: 14,
+    color: colors.light.textPrimary,
+  },
+  sizeChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  sizeChip: {
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surfaceMuted,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  sizeChipText: {
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.medium,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: colors.light.textPrimary,
+  },
+  toppingPanel: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  toppingPanelText: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.light.textPrimary,
   },
   modalActionRow: {
     flexDirection: "row",
     justifyContent: "flex-end",
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
+  },
+  modalActionCol: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
 });
 

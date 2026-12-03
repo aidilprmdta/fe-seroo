@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
+import { getOutletLabel } from '../../src/auth/routePolicy';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
@@ -32,8 +33,9 @@ function formatRupiah(value) {
 }
 
 export default function CrewQrisVerifyScreen() {
-  const { selection, apiRequest } = useAuth();
+  const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
+  const outletLabel = getOutletLabel(user, outletId);
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -109,8 +111,8 @@ export default function CrewQrisVerifyScreen() {
       title="Verifikasi QRIS"
       subtitle="Tandai pembayaran QRIS yang masih menunggu konfirmasi."
       roleLabel="CREW · OUTLET"
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
       contentStyle={styles.container}
     >
       <ScrollView

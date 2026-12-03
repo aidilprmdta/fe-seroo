@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
+import { getOutletLabel } from '../../src/auth/routePolicy';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
 import { extractOrderFromResponse } from '../../src/pos/receiptState';
@@ -26,8 +27,9 @@ function formatRupiah(value) {
 export default function CrewCancelRequestScreen() {
   const { id: orderId } = useLocalSearchParams();
   const router = useRouter();
-  const { selection, apiRequest } = useAuth();
+  const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
+  const outletLabel = getOutletLabel(user, outletId);
 
   const [order, setOrder] = useState(null);
   const [reason, setReason] = useState('');
@@ -71,8 +73,8 @@ export default function CrewCancelRequestScreen() {
         title="Status Pembatalan"
         subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
         roleLabel="CREW · OUTLET"
-        outletLabel={outletId || 'Outlet'}
-        scopeLabel={outletId || 'Outlet'}
+        outletLabel={outletLabel}
+        scopeLabel={outletLabel}
         contentStyle={styles.container}
       >
         <Card style={styles.formCard}>
@@ -156,8 +158,8 @@ export default function CrewCancelRequestScreen() {
         title="Status Pembatalan"
         subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
         roleLabel="CREW · OUTLET"
-        outletLabel={outletId || 'Outlet'}
-        scopeLabel={outletId || 'Outlet'}
+        outletLabel={outletLabel}
+        scopeLabel={outletLabel}
         contentStyle={styles.container}
       >
         <Card style={styles.formCard}>
@@ -195,8 +197,8 @@ export default function CrewCancelRequestScreen() {
         title="Ajukan Pembatalan"
         subtitle="Pilih pesanan dulu."
         roleLabel="CREW · OUTLET"
-        outletLabel={outletId || 'Outlet'}
-        scopeLabel={outletId || 'Outlet'}
+        outletLabel={outletLabel}
+        scopeLabel={outletLabel}
         contentStyle={styles.container}
       >
         <Notice message="Pilih pesanan dari daftar untuk ajukan pembatalan." type="info" />
@@ -213,8 +215,8 @@ export default function CrewCancelRequestScreen() {
         title="Status Pembatalan"
         subtitle={`Order #${activeCancelled?.orderNumber || orderId}`}
         roleLabel="CREW · OUTLET"
-        outletLabel={outletId || 'Outlet'}
-        scopeLabel={outletId || 'Outlet'}
+        outletLabel={outletLabel}
+        scopeLabel={outletLabel}
         contentStyle={styles.container}
       >
         <Card style={styles.formCard}>
@@ -252,8 +254,8 @@ export default function CrewCancelRequestScreen() {
       title="Ajukan Pembatalan"
       subtitle={`Order #${order?.orderNumber || orderId}`}
       roleLabel="CREW · OUTLET"
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
       contentStyle={styles.container}
     >
       {error && <Notice message={error} type="error" />}

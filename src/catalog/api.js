@@ -38,6 +38,18 @@ export function createCatalogAdminApi({ request }) {
       return data;
     },
 
+    async updateProduct(productId, payload) {
+      const path = `/api/v1/admin/catalog/products/${encodeURIComponent(productId)}`;
+      const data = await request(path, {
+        method: "PATCH",
+        body: payload,
+      });
+      if (!data || !data.product) {
+        throw invalidResponse();
+      }
+      return data;
+    },
+
     async updateVariant(variantId, payload) {
       const path = `/api/v1/admin/catalog/variants/${encodeURIComponent(variantId)}`;
       const data = await request(path, {

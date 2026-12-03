@@ -4,7 +4,7 @@ import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, 
 import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
-import { ROUTES } from '../../src/auth/routePolicy';
+import { ROUTES, getOutletLabel } from '../../src/auth/routePolicy';
 import { createDashboardApi } from '../../src/dashboard/api';
 import { createReportApi } from '../../src/reports/api';
 import { buildMonthlyComparison, jakartaMonthKey, monthLabel, shiftMonth } from '../../src/dashboard/chartData';
@@ -26,6 +26,7 @@ export default function OwnerDashboardScreen() {
   const { user, selection, apiRequest } = useAuth();
   const router = useRouter();
   const outletId = selection.activeOutletId;
+  const outletName = getOutletLabel(user, outletId);
   const [data, setData] = useState({
     summary: null,
     sales: null,
@@ -101,10 +102,10 @@ export default function OwnerDashboardScreen() {
       navRole="ownerMitra"
       active="ringkasan"
       title="Dashboard Owner Mitra"
-      subtitle={`Outlet: ${selection.activeOutletId || ''}`}
+      subtitle={`Outlet: ${outletName}`}
       roleLabel="OWNER MITRA"
-      outletLabel={selection.activeOutletId || 'Outlet'}
-      scopeLabel={selection.activeOutletId || 'Outlet'}
+      outletLabel={outletName}
+      scopeLabel={outletName}
     >
       <View style={styles.container}>
         {error && <Notice message={error} type="error" />}

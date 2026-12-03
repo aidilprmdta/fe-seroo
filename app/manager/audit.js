@@ -34,7 +34,7 @@ import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 
 const PAGE_SIZE = 20;
 
-function FilterChips({ label, options, value, onChange, hint }) {
+function FilterChips({ label, options, value, onChange }) {
   return (
     <View style={styles.filterGroup}>
       <Text style={styles.filterLabel}>{label}</Text>
@@ -63,7 +63,6 @@ function FilterChips({ label, options, value, onChange, hint }) {
           );
         })}
       </ScrollView>
-      {hint ? <Text style={styles.filterHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -100,7 +99,6 @@ export default function ManagerAuditScreen() {
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState("TODAY");
   const [module, setModule] = useState("");
-  const [actorUserId, setActorUserId] = useState("");
   const [outcome, setOutcome] = useState("");
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
@@ -118,7 +116,6 @@ export default function ManagerAuditScreen() {
       const params = buildAuditQuery({
         period,
         module,
-        actorUserId,
         outcome,
         page,
         pageSize: PAGE_SIZE,
@@ -139,30 +136,11 @@ export default function ManagerAuditScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [apiRequest, outletId, period, module, actorUserId, outcome, page]);
+  }, [apiRequest, outletId, period, module, outcome, page]);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  const actorOptions = useMemo(() => {
-    const actors = new Map();
-    for (const log of logs) {
-      if (log.actor?.id && !actors.has(log.actor.id)) {
-        actors.set(log.actor.id, log.actor.name || "Pengguna");
-      }
-    }
-    return [
-      { value: "", label: "Semua pengguna" },
-      ...[...actors.entries()].map(([id, name]) => ({
-        value: id,
-        label: name,
-      })),
-      ...(actorUserId && !actors.has(actorUserId)
-        ? [{ value: actorUserId, label: "Pengguna terpilih" }]
-        : []),
-    ];
-  }, [logs, actorUserId]);
 
   const detailMetadata = useMemo(
     () => (detail ? formatManagerMetadata(detail.metadata) : []),
@@ -206,13 +184,6 @@ export default function ManagerAuditScreen() {
           options={AUDIT_MODULES}
           value={module}
           onChange={applyFilter(setModule)}
-        />
-        <FilterChips
-          label="Pengguna"
-          options={actorOptions}
-          value={actorUserId}
-          onChange={applyFilter(setActorUserId)}
-          hint="Opsi berasal dari aktivitas yang sedang termuat, bukan seluruh pengguna outlet."
         />
         <FilterChips
           label="Status"
@@ -383,11 +354,6 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.xs,
     color: colors.light.textSecondary,
     textTransform: "uppercase",
-  },
-  filterHint: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.xs,
-    color: colors.light.textSecondary,
   },
   chipRow: {
     flexDirection: "row",

@@ -1,6 +1,6 @@
 // StockRequestsScreen — permintaan stok crew + persetujuan manager
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
@@ -13,7 +13,7 @@ import Input from '../src/components/Input';
 import BaseButton from '../src/components/BaseButton';
 import Badge from '../src/components/Badge';
 import EmptyState from '../src/components/EmptyState';
-import ScreenFrame from '../src/components/ScreenFrame';
+import AppShell from '../src/components/AppShell';
 import Notice from '../src/components/Notice';
 import Modal from '../src/components/Modal';
 
@@ -35,7 +35,9 @@ function statusLabel(status) {
 export default function StockRequestsScreen() {
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection.activeOutletId;
-  const role = user?.memberships?.find((m) => m.outletId === outletId)?.role;
+  const membership = user?.memberships?.find((m) => m.outletId === outletId);
+  const role = membership?.role;
+  const outletLabel = membership?.outletName || 'Outlet';
 
   const [requests, setRequests] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -153,16 +155,16 @@ export default function StockRequestsScreen() {
   }, [decision, getApi, outletId, loadRequests]);
 
   return (
-    <ScreenFrame>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadRequests} />}
-      >
-        <View style={styles.header}>
-          <Text style={styles.title}>Permintaan Stok</Text>
-          <Text style={styles.subtitle}>Outlet: {outletId}</Text>
-        </View>
-
+    <AppShell
+      navRole={role === 'MANAGER' ? 'manager' : 'crew'}
+      active="permintaan"
+      title="Permintaan Stok"
+      subtitle={`Outlet: ${outletLabel}`}
+      roleLabel={role === 'MANAGER' ? 'Manager' : 'CREW · OUTLET'}
+      outletLabel={outletLabel}
+      contentStyle={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadRequests} />}
+    >
         {error && !modal && <Notice message={error} type="error" />}
 
         {role === 'CREW' && (
@@ -213,7 +215,6 @@ export default function StockRequestsScreen() {
             </Card>
           ))
         )}
-      </ScrollView>
 
       <Modal
         visible={modal === 'create'}
@@ -274,24 +275,12 @@ export default function StockRequestsScreen() {
           </Text>
         </View>
       </Modal>
-    </ScreenFrame>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, gap: spacing.md },
-  header: { gap: spacing.sm },
-  title: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.xxl,
-    color: colors.light.textPrimary,
-  },
-  subtitle: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.base,
-    color: colors.light.textSecondary,
-  },
+  container: { gap: spacing.md },
   sectionTitle: {
     ...typography.fontFamily.medium,
     ...typography.weights.semibold,

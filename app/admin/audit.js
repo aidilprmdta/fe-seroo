@@ -8,11 +8,11 @@ import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import AppShell from '../../src/components/AppShell';
 import StateCard from '../../src/components/StateCard';
 import Notice from '../../src/components/Notice';
+import { jakartaDateKey } from '../../src/audit/query';
 
 const FILTERS = [
   { key: 'today', label: 'Hari ini' },
-  { key: 'all', label: 'Semua modul' },
-  { key: 'user', label: 'Pengguna' },
+  { key: 'all', label: 'Semua waktu' },
 ];
 
 export default function AdminAuditScreen() {
@@ -49,10 +49,8 @@ export default function AdminAuditScreen() {
 
   const visible = logs.filter((log) => {
     if (filter === 'today') {
-      const today = new Date().toISOString().slice(0, 10);
-      return (log.createdAt || '').slice(0, 10) === today;
+      return jakartaDateKey(log.createdAt) === jakartaDateKey(new Date());
     }
-    if (filter === 'user') return Boolean(log.actor);
     return true;
   });
 

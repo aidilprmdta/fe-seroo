@@ -1,24 +1,25 @@
 // OutletMembersScreen — kelola anggota outlet (Owner Mitra / Admin Pusat)
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
+import { getOutletLabel } from '../../src/auth/routePolicy';
 import { createOutletAccessApi } from '../../src/api/outlets';
-import { createApiClient, createApiRequestWrapper } from '../../src/api/api';
+import { createApiRequestWrapper } from '../../src/api/api';
 import Input from '../../src/components/Input';
 import BaseButton from '../../src/components/BaseButton';
 import Notice from '../../src/components/Notice';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
-import ScreenFrame from '../../src/components/ScreenFrame';
-import FadeIn from '../../src/components/FadeIn';
+import AppShell from '../../src/components/AppShell';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 
 const ROLE_OPTIONS = ['CREW', 'MANAGER'];
 
 export default function OutletMembersScreen() {
-  const { selection, apiRequest } = useAuth();
+  const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
+  const outletName = getOutletLabel(user, outletId);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -87,94 +88,89 @@ export default function OutletMembersScreen() {
     );
   }, [outletId, loadMembers]);
 
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadMembers();
+  }, [loadMembers]);
+
   return (
-    <ScreenFrame animated={false}>
-      <FadeIn style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadMembers} />}
-      >
-        <Text style={styles.title}>Kelola Anggota Outlet</Text>
-        <Text style={styles.subtitle}>Outlet: {outletId}</Text>
+    <AppShell
+      navRole="ownerMitra"
+      active="outlet"
+      title="Kelola Anggota Outlet"
+      subtitle={`Outlet: ${outletName}`}
+      roleLabel="OWNER MITRA"
+      outletLabel={outletName}
+      scopeLabel={outletName}
+      contentStyle={styles.container}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+      }
+    >
+      {error && <Notice message={error} type="error" />}
 
-        {error && <Notice message={error} type="error" />}
-
-        <View style={styles.form}>
-          <Input
-            label="Email pengguna"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="nama@company.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-          <View style={styles.roleRow}>
-            {ROLE_OPTIONS.map((option) => (
-              <TouchableOpacity
-                key={option}
-                style={[styles.roleChip, role === option && styles.roleChipActive]}
-                onPress={() => setRole(option)}
-              >
-                <Text style={[styles.roleText, role === option && styles.roleTextActive]}>
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <BaseButton
-            label="Tambahkan Anggota"
-            onPress={handleAssign}
-            loading={submitting}
-            fullWidth
-            size="lg"
-          />
+      <View style={styles.form}>
+        <Input
+          label="Email pengguna"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="nama@company.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <View style={styles.roleRow}>
+          {ROLE_OPTIONS.map((option) => (
+            <TouchableOpacity
+              key={option}
+              style={[styles.roleChip, role === option && styles.roleChipActive]}
+              onPress={() => setRole(option)}
+            >
+              <Text style={[styles.roleText, role === option && styles.roleTextActive]}>
+                {option}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
+        <BaseButton
+          label="Tambahkan Anggota"
+          onPress={handleAssign}
+          loading={submitting}
+          fullWidth
+          size="lg"
+        />
+      </View>
 
-        <Text style={styles.sectionTitle}>Anggota Saat Ini</Text>
-        {loading ? (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color={colors.light.primary} />
-          </View>
-        ) : members.length === 0 ? (
-          <EmptyState
-            icon={<Icon name="people-outline" size={40} />}
-            title="Belum ada anggota"
-            subtitle="Tambahkan staf melalui form di atas."
-          />
-        ) : (
-          members.map((member) => (
-            <View key={member.membershipId} style={styles.memberRow}>
-              <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>{member.name}</Text>
-                <Text style={styles.memberEmail}>{member.email}</Text>
-                <Badge label={member.role} />
-              </View>
-              <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemove(member)}>
-                <Text style={styles.removeText}>Cabut</Text>
-              </TouchableOpacity>
+      <Text style={styles.sectionTitle}>Anggota Saat Ini</Text>
+      {loading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color={colors.light.primary} />
+        </View>
+      ) : members.length === 0 ? (
+        <EmptyState
+          icon={<Icon name="people-outline" size={40} />}
+          title="Belum ada anggota"
+          subtitle="Tambahkan staf melalui form di atas."
+        />
+      ) : (
+        members.map((member) => (
+          <View key={member.membershipId} style={styles.memberRow}>
+            <View style={styles.memberInfo}>
+              <Text style={styles.memberName}>{member.name}</Text>
+              <Text style={styles.memberEmail}>{member.email}</Text>
+              <Badge label={member.role} />
             </View>
-          ))
-        )}
-      </ScrollView>
-      </FadeIn>
-    </ScreenFrame>
+            <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemove(member)}>
+              <Text style={styles.removeText}>Cabut</Text>
+            </TouchableOpacity>
+          </View>
+        ))
+      )}
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  container: { padding: spacing.lg, gap: spacing.md },
-  title: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.xxl,
-    color: colors.light.textPrimary,
-  },
-  subtitle: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.base,
-    color: colors.light.textSecondary,
-  },
+  container: { gap: spacing.md },
   form: { gap: spacing.md, marginTop: spacing.sm },
   roleRow: { flexDirection: 'row', gap: spacing.sm },
   roleChip: {
@@ -204,7 +200,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   loading: { padding: spacing.xl, alignItems: 'center' },
-  icon: { fontSize: 40 },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -3,6 +3,7 @@ import test from "node:test";
 import { AUTO_LOCK_TIMEOUT_MS, shouldAutoLock } from "../src/auth/autoLockPolicy.js";
 import {
   getInitialOutletContext,
+  getOutletLabel,
   getSelectedMembership,
   isAllowedRoute,
   resolveLandingRoute,
@@ -175,6 +176,35 @@ test("multiple memberships require an explicit authorized outlet selection", () 
   assert.equal(getSelectedMembership(memberships, "outside"), null);
 });
 
+test("label outlet memakai nama, bukan id internal", () => {
+  const user = {
+    memberships: [
+      { outletId: "cmx28mcw90011ucpk5qmyxy6r", outletName: "Seroo Rumbai (Pilot)", role: "OWNER_MITRA" },
+    ],
+  };
+
+  assert.equal(
+    getOutletLabel(user, "cmx28mcw90011ucpk5qmyxy6r"),
+    "Seroo Rumbai (Pilot)",
+  );
+  assert.equal(getOutletLabel(user, "outlet-lain"), "Outlet");
+  assert.equal(getOutletLabel(null, "outlet-lain"), "Outlet");
+});
+
+test("OWNER_MITRA boleh membuka aktivitas dan ketersediaan menu outlet", () => {
+  const memberships = [
+    { outletId: "outlet-rumbai", outletName: "Seroo Rumbai", role: "OWNER_MITRA" },
+  ];
+  const selection = { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" };
+
+  assert.equal(isAllowedRoute(ROUTES.managerAudit, memberships, selection), true);
+  assert.equal(
+    isAllowedRoute(ROUTES.managerAvailability, memberships, selection),
+    true,
+  );
+  assert.equal(isAllowedRoute(ROUTES.manager, memberships, selection), false);
+});
+
 test("ADMIN_PUSAT lands on admin catalog and OWNER_MITRA lands on owner dashboard", () => {
   const adminMemberships = [{ outletId: "outlet-rumbai", role: "ADMIN_PUSAT" }];
   assert.equal(
@@ -290,7 +320,6 @@ test("protected route policy blocks login after auth and blocks wrong role scree
     ROUTES.crewReceiptPreview,
     ROUTES.crewTransactionDetail,
     ROUTES.crewCancelRequest,
-    ROUTES.crewShiftHandover,
   ]) {
     assert.equal(isAllowedRoute(route, crewMemberships, crewContext), true, route);
     assert.equal(isAllowedRoute(route, memberships, managerContext), false, route);

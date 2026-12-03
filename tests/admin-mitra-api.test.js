@@ -1,7 +1,65 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCatalogAdminApi, CatalogAdminApiError } from "../src/catalog/api.js";
+import {
+  activeProducts,
+  formatRupiah,
+  priceColumn,
+  productPriceLine,
+  sizeLine,
+  toppingSummary,
+} from "../src/catalog/format.js";
 import { createOutletAccessApi, OutletAccessApiError } from "../src/outlets/api.js";
+
+test("format master menu menampilkan ukuran dan harga per varian", () => {
+  const product = {
+    name: "Teh Tarik Original",
+    variants: [
+      { id: "v1", name: "Medium", price: "10000" },
+      { id: "v2", name: "Large", price: "12000.00" },
+    ],
+  };
+
+  assert.equal(formatRupiah("12000.00"), "12.000");
+  assert.equal(formatRupiah(null), "0");
+  assert.equal(sizeLine(product), "Medium · Large");
+  assert.equal(priceColumn(product), "Rp 10.000 · Rp 12.000");
+  assert.equal(productPriceLine(product), "Medium · Large · Rp 10.000 · Rp 12.000");
+  assert.equal(sizeLine({ variants: [] }), "-");
+  assert.equal(priceColumn({ variants: [] }), "Menunggu harga resmi");
+  assert.equal(productPriceLine({}), "Belum ada ukuran & harga");
+});
+
+test("produk yang sudah dihapus tidak tampil di master menu", () => {
+  const products = [
+    { id: "p1", name: "Teh Tarik", isActive: true },
+    { id: "p2", name: "Kopi Lama", isActive: false },
+    { id: "p3", name: "Menu Baru" },
+  ];
+
+  assert.deepEqual(
+    activeProducts(products).map((product) => product.id),
+    ["p1", "p3"],
+  );
+  assert.deepEqual(activeProducts(), []);
+});
+
+test("panel harga topping mengelompokkan add-on per nominal", () => {
+  const addOns = [
+    { name: "Jelly", price: "2000" },
+    { name: "Cincau", price: "2000" },
+    { name: "Boba", price: "2000.00" },
+    { name: "Cheese", price: "3000" },
+    { name: "Pudding", price: "3000" },
+  ];
+
+  assert.equal(
+    toppingSummary(addOns),
+    "Jelly/Cincau/Boba Rp 2.000 · Cheese/Pudding Rp 3.000",
+  );
+  assert.equal(toppingSummary([]), "Belum ada topping terdaftar.");
+});
+
 
 test("catalog admin API scopes requests and validates response contracts", async () => {
   const requests = [];
@@ -34,6 +92,39 @@ test("catalog admin API rejects malformed server response", async () => {
 
   await assert.rejects(
     () => api.getCatalog(),
+    (err) => err instanceof CatalogAdminApiError && err.code === "INVALID_RESPONSE",
+  );
+});
+
+test("catalog admin API mengirim PATCH produk untuk ganti gambar dan hapus", async () => {
+  const requests = [];
+  const api = createCatalogAdminApi({
+    async request(path, options) {
+      requests.push({ path, options });
+      return { product: { id: "p1" } };
+    },
+  });
+
+  await api.updateProduct("p 1/2", { imageUrl: "https://cdn.seroo.id/teh.jpg" });
+  assert.equal(requests[0].path, "/api/v1/admin/catalog/products/p%201%2F2");
+  assert.equal(requests[0].options.method, "PATCH");
+  assert.deepEqual(requests[0].options.body, {
+    imageUrl: "https://cdn.seroo.id/teh.jpg",
+  });
+
+  await api.updateProduct("p1", { isActive: false });
+  assert.deepEqual(requests[1].options.body, { isActive: false });
+});
+
+test("catalog admin API menolak respons PATCH produk tanpa payload product", async () => {
+  const api = createCatalogAdminApi({
+    async request() {
+      return { ok: true };
+    },
+  });
+
+  await assert.rejects(
+    () => api.updateProduct("p1", { isActive: false }),
     (err) => err instanceof CatalogAdminApiError && err.code === "INVALID_RESPONSE",
   );
 });

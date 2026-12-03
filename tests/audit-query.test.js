@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AUDIT_MODULES,
   buildAuditQuery,
   describeAction,
   formatAuditDay,
@@ -58,6 +59,43 @@ test("filter modul, pengguna, status, dan halaman diteruskan", () => {
 });
 
 test("label aksi, modul, waktu, dan ringkasan metadata", () => {
+test("filter modul hanya berisi resourceType yang ditulis backend", () => {
+  const values = AUDIT_MODULES.map((item) => item.value);
+  for (const expected of [
+    "Order",
+    "OrderItem",
+    "Expense",
+    "ClosingRecord",
+    "CashOpening",
+    "StockMovement",
+    "OutletStockRequest",
+    "WasteRecord",
+    "LossReport",
+    "OutletProductAvailability",
+    "Report",
+  ]) {
+    assert.equal(values.includes(expected), true, expected);
+  }
+  for (const removed of [
+    "InventoryItem",
+    "StockRequest",
+    "OutletStockTransfer",
+    "ShiftHandover",
+    "User",
+  ]) {
+    assert.equal(values.includes(removed), false, removed);
+  }
+  assert.equal(moduleLabel("StockMovement"), "Pergerakan stok");
+  assert.equal(moduleLabel("OutletStockRequest"), "Permintaan stok");
+  assert.equal(moduleLabel("CashOpening"), "Kas awal");
+});
+
+test("aksi stok dan laporan kehilangan punya label Indonesia", () => {
+  assert.equal(describeAction("STOCK_RECEIVED"), "Stok masuk dicatat");
+  assert.equal(describeAction("STOCK_ADJUSTED"), "Stok disesuaikan");
+  assert.equal(describeAction("LOSS_REPORT_REJECTED"), "Laporan kehilangan ditolak");
+});
+
   assert.equal(describeAction("ORDER_CREATED"), "Transaksi baru dicatat");
   assert.equal(describeAction("UNKNOWN_ACTION"), "unknown action");
   assert.equal(moduleLabel("Expense"), "Pengeluaran");
