@@ -289,14 +289,6 @@ export default function ReportsScreen() {
                 <Text style={styles.tableItem}>Rp {formatRupiah(payment.qris?.total)}</Text>
               </View>
               <View style={styles.tableRow}>
-                <Text style={styles.tableItem}>QRIS terverifikasi</Text>
-                <Text style={styles.tableItem}>Rp {formatRupiah(payment.qris?.recorded?.total)}</Text>
-              </View>
-              <View style={styles.tableRow}>
-                <Text style={styles.tableItem}>QRIS menunggu</Text>
-                <Text style={styles.tableItem}>Rp {formatRupiah(payment.qris?.pendingReconciliation?.total)}</Text>
-              </View>
-              <View style={styles.tableRow}>
                 <Text style={styles.tableItem}>ShopeeFood In-App ({payment.shopeeFood?.inApp?.count ?? 0} trx)</Text>
                 <Text style={styles.tableItem}>Rp {formatRupiah(payment.shopeeFood?.inApp?.total)}</Text>
               </View>
@@ -304,6 +296,16 @@ export default function ReportsScreen() {
                 <Text style={styles.tableItem}>ShopeeFood COD ({payment.shopeeFood?.cod?.count ?? 0} trx)</Text>
                 <Text style={styles.tableItem}>Rp {formatRupiah(payment.shopeeFood?.cod?.total)}</Text>
               </View>
+              <View style={[styles.tableRow, styles.tableRowTotal]}>
+                <Text style={[styles.tableItem, styles.tableItemTotal]}>Total pendapatan</Text>
+                <Text style={[styles.tableItem, styles.tableItemTotal]}>
+                  Rp {formatRupiah(summary.totalIncome)}
+                </Text>
+              </View>
+              <Text style={styles.sectionHint}>
+                QRIS terverifikasi Rp {formatRupiah(payment.qris?.recorded?.total)} · menunggu
+                rekonsiliasi Rp {formatRupiah(payment.qris?.pendingReconciliation?.total)}
+              </Text>
             </Card>
 
             <Text style={styles.sectionTitle}>Penjualan per produk</Text>
@@ -558,6 +560,15 @@ const styles = StyleSheet.create({
   tableItem: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
+    color: colors.light.textPrimary,
+  },
+  tableRowTotal: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderBottomWidth: 0,
+  },
+  tableItemTotal: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
     color: colors.light.textPrimary,
   },
   emptyRow: {

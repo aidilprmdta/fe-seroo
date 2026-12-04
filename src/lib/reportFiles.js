@@ -84,42 +84,305 @@ export function buildReportLines(report, periodLabel, outletLabel) {
   return lines;
 }
 
+// --- PDF: laporan berstruktur (judul, seksi, tabel, footer halaman) ---
+const PAGE_WIDTH = 595;
+const PAGE_HEIGHT = 842;
+const PAGE_MARGIN = 42;
+const PAGE_BOTTOM = 62;
+const COL_QTY_RIGHT = PAGE_WIDTH - PAGE_MARGIN - 96;
+
+// Lebar rata-rata glyph Helvetica; cukup akurat untuk rata kanan nominal.
+function approxTextWidth(size, value, bold = false) {
+  return sanitizeAscii(value).length * size * (bold ? 0.55 : 0.52);
+}
+
+function pdfText(x, y, size, bold, value, muted = false) {
+  const color = muted ? "q 0.45 0.45 0.45 rg " : "";
+  const restore = muted ? " Q" : "";
+  const font = bold ? "F2" : "F1";
+  return `${color}BT /${font} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(
+    2,
+  )} Tm (${pdfEscape(value)}) Tj ET${restore}`;
+}
+
+function pdfRule(x1, y, x2, weight = 0.6) {
+  return `q ${weight} w 0.72 G ${x1} ${y.toFixed(2)} m ${x2} ${y.toFixed(
+    2,
+  )} l S Q`;
+}
+
+function truncateLabel(value, max = 68) {
+  const text = sanitizeAscii(value);
+  return text.length > max ? `${text.slice(0, max - 2)}..` : text;
+}
+
+// Normalisasi DTO report menjadi struktur yang dipakai PDF & Excel.
+export function buildReportData(report, periodLabel, outletLabel) {
+  const summary = report?.summary || {};
+  const payment = report?.paymentSummary || {};
+  const products = Array.isArray(report?.productSales) ? report.productSales : [];
+  const categories = Array.isArray(report?.expenseSummary?.categories)
+    ? report.expenseSummary.categories
+    : [];
+
+  return {
+    meta: {
+      outlet: outletLabel || "-",
+      period: periodLabel || "-",
+      type: report?.period?.type || "-",
+      timezone: report?.period?.timezone || "-",
+    },
+    summary: {
+      totalIncome: number(summary.totalIncome),
+      totalExpense: number(summary.totalExpense),
+      netBalance: number(summary.netBalance),
+      transactionCount: number(summary.transactionCount),
+      expenseCount: number(summary.expenseCount),
+    },
+    methods: [
+      {
+        label: "CASH",
+        count: number(payment.cash?.count),
+        total: number(payment.cash?.total),
+      },
+      {
+        label: "QRIS",
+        count: number(payment.qris?.count),
+        total: number(payment.qris?.total),
+      },
+      {
+        label: "ShopeeFood In-App",
+        count: number(payment.shopeeFood?.inApp?.count),
+        total: number(payment.shopeeFood?.inApp?.total),
+      },
+      {
+        label: "ShopeeFood COD",
+        count: number(payment.shopeeFood?.cod?.count),
+        total: number(payment.shopeeFood?.cod?.total),
+      },
+    ],
+    qrisBreakdown: [
+      {
+        label: "QRIS terverifikasi",
+        count: number(payment.qris?.recorded?.count),
+        total: number(payment.qris?.recorded?.total),
+      },
+      {
+        label: "QRIS menunggu rekonsiliasi",
+        count: number(payment.qris?.pendingReconciliation?.count),
+        total: number(payment.qris?.pendingReconciliation?.total),
+      },
+    ],
+    products: products.map((item) => ({
+      productName: truncateLabel(item.productName || "-", 46),
+      variantName: item.variantName || "",
+      name: truncateLabel(
+        `${item.productName || "-"}${item.variantName ? ` · ${item.variantName}` : ""}`,
+      ),
+      quantity: number(item.quantity),
+      addOnQuantity: number(item.addOnQuantity),
+      total: number(item.total),
+    })),
+    categories: categories.map((item) => ({
+      name: truncateLabel(item.categoryName || "Lain-lain", 40),
+      count: number(item.count),
+      total: number(item.total),
+    })),
+  };
+}
+
 export function createReportPdf(report, periodLabel, outletLabel) {
-  const lines = buildReportLines(report, periodLabel, outletLabel);
-  const pageSize = 56;
+  const data = buildReportData(report, periodLabel, outletLabel);
+  const right = PAGE_WIDTH - PAGE_MARGIN;
   const pages = [];
-  for (let index = 0; index < lines.length; index += pageSize) {
-    pages.push(lines.slice(index, index + pageSize));
-  }
+  let ops = [];
+  let y = PAGE_HEIGHT - PAGE_MARGIN;
 
-  const pageCount = pages.length;
-  const fontObject = 3 + pageCount * 2;
-  const objects = new Array(fontObject + 1);
-
-  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  objects[2] = `<< /Type /Pages /Kids [${pages
-    .map((_, index) => `${3 + index * 2} 0 R`)
-    .join(' ')}] /Count ${pageCount} >>`;
-
-  pages.forEach((pageLines, index) => {
-    const pageObject = 3 + index * 2;
-    const contentObject = pageObject + 1;
-    objects[pageObject] =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ` +
-      `/Resources << /Font << /F1 ${fontObject} 0 R >> >> /Contents ${contentObject} 0 R >>`;
-
-    let stream = 'BT\n/F1 11 Tf\n42 800 Td\n14 TL\n';
-    pageLines.forEach((line) => {
-      stream += `(${pdfEscape(line)}) Tj\nT*\n`;
+  const flushPage = () => {
+    pages.push(ops);
+    ops = [];
+    y = PAGE_HEIGHT - PAGE_MARGIN;
+  };
+  const ensure = (height) => {
+    if (y - height < PAGE_BOTTOM) flushPage();
+  };
+  const textLine = (value, { size = 10, bold = false, muted = false, gap = 14 } = {}) => {
+    ensure(gap);
+    ops.push(pdfText(PAGE_MARGIN, y, size, bold, value, muted));
+    y -= gap;
+  };
+  const kv = (label, value, { size = 10, boldValue = true } = {}) => {
+    ensure(15);
+    ops.push(pdfText(PAGE_MARGIN, y, size, false, label));
+    ops.push(
+      pdfText(right - approxTextWidth(size, value, boldValue), y, size, boldValue, value),
+    );
+    y -= 14;
+  };
+  const section = (label) => {
+    ensure(36);
+    y -= 8;
+    ops.push(pdfText(PAGE_MARGIN, y, 10.5, true, label));
+    y -= 6;
+    ops.push(pdfRule(PAGE_MARGIN, y, right));
+    y -= 14;
+  };
+  const tableHead = (columns) => {
+    ensure(18);
+    columns.forEach(([label, edge, alignRight]) => {
+      const x = alignRight ? edge - approxTextWidth(9, label, true) : edge;
+      ops.push(pdfText(x, y, 9, true, label));
     });
-    stream += 'ET\n';
-    objects[contentObject] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+    y -= 4;
+    ops.push(pdfRule(PAGE_MARGIN, y, right, 0.4));
+    y -= 12;
+  };
+  const tableRow = (columns, { size = 9.5 } = {}) => {
+    ensure(14);
+    columns.forEach(([value, edge, alignRight]) => {
+      const x = alignRight ? edge - approxTextWidth(size, value) : edge;
+      ops.push(pdfText(x, y, size, false, value));
+    });
+    y -= 13;
+  };
+
+  y -= 10;
+  ops.push(pdfText(PAGE_MARGIN, y, 16, true, "LAPORAN PENJUALAN & KEUANGAN"));
+  y -= 16;
+  ops.push(pdfText(PAGE_MARGIN, y, 10.5, false, "Teh Tarik Seroo", true));
+  y -= 14;
+  ops.push(pdfText(PAGE_MARGIN, y, 9, false, `Outlet: ${data.meta.outlet}`, true));
+  y -= 12;
+  ops.push(
+    pdfText(
+      PAGE_MARGIN,
+      y,
+      9,
+      false,
+      `Periode: ${data.meta.period} | Tipe: ${data.meta.type} | Zona waktu: ${data.meta.timezone}`,
+      true,
+    ),
+  );
+  y -= 10;
+  ops.push(pdfRule(PAGE_MARGIN, y, right, 1));
+
+  section("RINGKASAN KEUANGAN");
+  kv("Total pendapatan", `Rp ${money(data.summary.totalIncome)}`);
+  kv("Total pengeluaran", `Rp ${money(data.summary.totalExpense)}`);
+  kv("Saldo bersih", `Rp ${money(data.summary.netBalance)}`);
+  kv("Jumlah transaksi selesai", String(data.summary.transactionCount), {
+    boldValue: false,
+  });
+  kv("Jumlah pengeluaran", String(data.summary.expenseCount), { boldValue: false });
+
+  section("RINCIAN PEMBAYARAN");
+  tableHead([
+    ["Metode", PAGE_MARGIN, false],
+    ["Transaksi", COL_QTY_RIGHT, true],
+    ["Total", right, true],
+  ]);
+  data.methods.forEach((method) => {
+    tableRow([
+      [method.label, PAGE_MARGIN, false],
+      [String(method.count), COL_QTY_RIGHT, true],
+      [`Rp ${money(method.total)}`, right, true],
+    ]);
+  });
+  data.qrisBreakdown.forEach((item) => {
+    textLine(`   ${item.label}: ${item.count} trx | Rp ${money(item.total)}`, {
+      size: 8.5,
+      muted: true,
+      gap: 12,
+    });
   });
 
-  objects[fontObject] =
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  section("PENJUALAN PRODUK");
+  if (data.products.length === 0) {
+    textLine("Tidak ada penjualan pada periode ini.", { muted: true });
+  } else {
+    tableHead([
+      ["Produk", PAGE_MARGIN, false],
+      ["Qty", COL_QTY_RIGHT, true],
+      ["Total", right, true],
+    ]);
+    data.products.forEach((item) => {
+      tableRow([
+        [
+          `${item.productName}${item.variantName ? ` (${item.variantName})` : ""}`,
+          PAGE_MARGIN,
+          false,
+        ],
+        [String(item.quantity), COL_QTY_RIGHT, true],
+        [`Rp ${money(item.total)}`, right, true],
+      ]);
+    });
+    ensure(18);
+    ops.push(pdfRule(PAGE_MARGIN, y + 3, right, 0.4));
+    kv(
+      "Total unit terjual",
+      String(data.products.reduce((sum, item) => sum + item.quantity, 0)),
+    );
+  }
 
-  let output = '%PDF-1.4\n';
+  section("PENGELUARAN PER KATEGORI");
+  if (data.categories.length === 0) {
+    textLine("Tidak ada pengeluaran pada periode ini.", { muted: true });
+  } else {
+    tableHead([
+      ["Kategori", PAGE_MARGIN, false],
+      ["Transaksi", COL_QTY_RIGHT, true],
+      ["Total", right, true],
+    ]);
+    data.categories.forEach((item) => {
+      tableRow([
+        [item.name, PAGE_MARGIN, false],
+        [String(item.count), COL_QTY_RIGHT, true],
+        [`Rp ${money(item.total)}`, right, true],
+      ]);
+    });
+    ensure(18);
+    kv("Total pengeluaran", `Rp ${money(data.summary.totalExpense)}`);
+  }
+
+  if (ops.length > 0) pages.push(ops);
+  if (pages.length === 0) pages.push([]);
+
+  pages.forEach((pageOps, index) => {
+    pageOps.push(pdfRule(PAGE_MARGIN, PAGE_BOTTOM - 18, right, 0.4));
+    pageOps.push(
+      pdfText(
+        PAGE_MARGIN,
+        PAGE_BOTTOM - 28,
+        8,
+        false,
+        `Seroo | ${data.meta.period} | Halaman ${index + 1} dari ${pages.length}`,
+        true,
+      ),
+    );
+  });
+
+  const objects = new Array(4 + pages.length * 2 + 1);
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2] =
+    `<< /Type /Pages /Kids [${pages
+      .map((_, index) => `${5 + index * 2} 0 R`)
+      .join(" ")}] /Count ${pages.length} >>`;
+  objects[3] =
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objects[4] =
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+
+  pages.forEach((pageOps, index) => {
+    const pageObject = 5 + index * 2;
+    const contentObject = pageObject + 1;
+    objects[pageObject] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
+      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObject} 0 R >>`;
+    const stream = pageOps.join("\n");
+    objects[contentObject] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  });
+
+  let output = "%PDF-1.4\n";
   const offsets = new Array(objects.length);
   for (let index = 1; index < objects.length; index += 1) {
     offsets[index] = output.length;
@@ -258,28 +521,66 @@ function columnName(index) {
   return name;
 }
 
-function sheetXml(rows) {
+// Indeks cellXfs di styles.xml (lihat createReportXlsx).
+const CELL_STYLE = {
+  default: 0,
+  title: 1,
+  label: 2,
+  money: 3,
+  header: 4,
+  total: 5,
+  muted: 6,
+  section: 7,
+};
+
+function cellXml(reference, value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") {
+    const style = value.s ? ` s="${value.s}"` : "";
+    if (value.f) {
+      const cached = Number.isFinite(Number(value.v)) ? Number(value.v) : 0;
+      return `<c r="${reference}"${style}><f>${xmlEscape(value.f)}</f><v>${cached}</v></c>`;
+    }
+    if (typeof value.v === "number" && Number.isFinite(value.v)) {
+      return `<c r="${reference}"${style}><v>${value.v}</v></c>`;
+    }
+    const text = value.v === null || value.v === undefined ? "" : String(value.v);
+    if (!text) return style ? `<c r="${reference}"${style}/>` : "";
+    return `<c r="${reference}"${style} t="inlineStr"><is><t>${xmlEscape(text)}</t></is></c>`;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return `<c r="${reference}"><v>${value}</v></c>`;
+  }
+  if (value === "") return "";
+  return `<c r="${reference}" t="inlineStr"><is><t>${xmlEscape(value)}</t></is></c>`;
+}
+
+function sheetXml({ rows, widths = [] }) {
+  const cols = widths.length
+    ? `<cols>${widths
+        .map(
+          (width, index) =>
+            `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`,
+        )
+        .join("")}</cols>`
+    : "";
+
   const body = rows
     .map((row, rowIndex) => {
       const cells = row
-        .map((value, columnIndex) => {
-          const reference = `${columnName(columnIndex)}${rowIndex + 1}`;
-          if (typeof value === 'number' && Number.isFinite(value)) {
-            return `<c r="${reference}"><v>${value}</v></c>`;
-          }
-          if (value === null || value === undefined || value === '') {
-            return `<c r="${reference}" t="inlineStr"><is><t></t></is></c>`;
-          }
-          return `<c r="${reference}" t="inlineStr"><is><t>${xmlEscape(value)}</t></is></c>`;
-        })
-        .join('');
+        .map((value, columnIndex) => cellXml(`${columnName(columnIndex)}${rowIndex + 1}`, value))
+        .join("");
       return `<row r="${rowIndex + 1}">${cells}</row>`;
     })
-    .join('');
+    .join("");
 
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<sheetData>${body}</sheetData></worksheet>`;
+    `<sheetViews><sheetView workbookViewId="0"/></sheetViews>` +
+    cols +
+    `<sheetData>${body}</sheetData></worksheet>`
+  );
 }
 
 function number(value) {
@@ -288,51 +589,143 @@ function number(value) {
 }
 
 export function createReportXlsx(report, periodLabel, outletLabel) {
-  const summary = report?.summary || {};
-  const payment = report?.paymentSummary || {};
-  const products = Array.isArray(report?.productSales) ? report.productSales : [];
-  const categories = Array.isArray(report?.expenseSummary?.categories)
-    ? report.expenseSummary.categories
-    : [];
+  const data = buildReportData(report, periodLabel, outletLabel);
+  const moneyCell = (value) => ({ v: value, s: CELL_STYLE.money });
+  const labelCell = (value) => ({ v: value, s: CELL_STYLE.label });
+  const textCell = (value, style = CELL_STYLE.default) => ({ v: value, s: style });
+
+  const methodRows = data.methods;
+  const methodLastRow = 1 + methodRows.length; // baris header Excel = 1
+  const incomeFormula = `SUM(Pembayaran!C2:C${methodLastRow})`;
+  const incomeValue = methodRows.reduce((sum, item) => sum + item.total, 0);
+  const expenseFormula =
+    data.categories.length > 0
+      ? `SUM(Kategori!C2:C${1 + data.categories.length})`
+      : null;
+  const expenseValue = data.categories.reduce((sum, item) => sum + item.total, 0);
+
+  const summarySheet = {
+    widths: [30, 26, 22],
+    rows: [
+      [textCell("LAPORAN SEROO", CELL_STYLE.title)],
+      [labelCell("Outlet"), textCell(data.meta.outlet)],
+      [labelCell("Periode"), textCell(data.meta.period)],
+      [labelCell("Tipe"), textCell(data.meta.type)],
+      [labelCell("Zona waktu"), textCell(data.meta.timezone)],
+      [],
+      [textCell("RINGKASAN KEUANGAN", CELL_STYLE.section)],
+      [
+        labelCell("Total Pendapatan"),
+        { f: incomeFormula, v: incomeValue, s: CELL_STYLE.money },
+      ],
+      [
+        labelCell("Total Pengeluaran"),
+        expenseFormula
+          ? { f: expenseFormula, v: expenseValue, s: CELL_STYLE.money }
+          : moneyCell(0),
+      ],
+      [labelCell("Saldo Bersih"), { f: "B8-B9", v: incomeValue - expenseValue, s: CELL_STYLE.total }],
+      [labelCell("Jumlah Transaksi"), { v: data.summary.transactionCount, s: CELL_STYLE.default }],
+      [labelCell("Jumlah Pengeluaran"), { v: data.summary.expenseCount, s: CELL_STYLE.default }],
+    ],
+  };
+
+  const paymentSheet = {
+    widths: [28, 16, 18],
+    rows: [
+      [
+        textCell("Metode", CELL_STYLE.header),
+        textCell("Transaksi", CELL_STYLE.header),
+        textCell("Total (Rp)", CELL_STYLE.header),
+      ],
+      ...methodRows.map((item) => [
+        textCell(item.label),
+        textCell(item.count),
+        moneyCell(item.total),
+      ]),
+      [],
+      [textCell("QRIS terverifikasi"), textCell(data.qrisBreakdown[0].count), moneyCell(data.qrisBreakdown[0].total)],
+      [
+        textCell("QRIS menunggu rekonsiliasi"),
+        textCell(data.qrisBreakdown[1].count),
+        moneyCell(data.qrisBreakdown[1].total),
+      ],
+    ],
+  };
+
+  const productSheet = {
+    widths: [40, 16, 12, 18],
+    rows: [
+      [
+        textCell("Produk", CELL_STYLE.header),
+        textCell("Varian", CELL_STYLE.header),
+        textCell("Qty", CELL_STYLE.header),
+        textCell("Total (Rp)", CELL_STYLE.header),
+      ],
+      ...data.products.map((item) => {
+        const [productName, variantName] = item.name.split(" · ");
+        return [
+          textCell(productName),
+          textCell(variantName || "-"),
+          textCell(item.quantity),
+          moneyCell(item.total),
+        ];
+      }),
+    ],
+  };
+  if (data.products.length > 0) {
+    const last = 1 + data.products.length;
+    productSheet.rows.push([
+      { v: "TOTAL", s: CELL_STYLE.total },
+      { v: "", s: CELL_STYLE.total },
+      { f: `SUM(C2:C${last})`, v: data.products.reduce((sum, i) => sum + i.quantity, 0), s: CELL_STYLE.total },
+      {
+        f: `SUM(D2:D${last})`,
+        v: data.products.reduce((sum, i) => sum + i.total, 0),
+        s: CELL_STYLE.total,
+      },
+    ]);
+  } else {
+    productSheet.rows.push([{ v: "Tidak ada penjualan pada periode ini.", s: CELL_STYLE.muted }]);
+  }
+
+  const categorySheet = {
+    widths: [30, 16, 18],
+    rows: [
+      [
+        textCell("Kategori", CELL_STYLE.header),
+        textCell("Transaksi", CELL_STYLE.header),
+        textCell("Total (Rp)", CELL_STYLE.header),
+      ],
+      ...data.categories.map((item) => [
+        textCell(item.name),
+        textCell(item.count),
+        moneyCell(item.total),
+      ]),
+    ],
+  };
+  if (data.categories.length > 0) {
+    const last = 1 + data.categories.length;
+    categorySheet.rows.push([
+      { v: "TOTAL", s: CELL_STYLE.total },
+      { v: "", s: CELL_STYLE.total },
+      {
+        f: `SUM(C2:C${last})`,
+        v: data.categories.reduce((sum, i) => sum + i.total, 0),
+        s: CELL_STYLE.total,
+      },
+    ]);
+  } else {
+    categorySheet.rows.push([
+      { v: "Tidak ada pengeluaran pada periode ini.", s: CELL_STYLE.muted },
+    ]);
+  }
 
   const sheets = [
-    [
-      ['LAPORAN SEROO'],
-      ['Outlet', outletLabel || '-'],
-      ['Periode', periodLabel],
-      ['Tipe', report?.period?.type || '-'],
-      ['Zona waktu', report?.period?.timezone || '-'],
-      [],
-      ['Total Pendapatan', number(summary.totalIncome)],
-      ['Total Pengeluaran', number(summary.totalExpense)],
-      ['Saldo Bersih', number(summary.netBalance)],
-      ['Jumlah Transaksi', number(summary.transactionCount)],
-      ['Jumlah Pengeluaran', number(summary.expenseCount)],
-    ],
-    [
-      ['Metode', 'Jumlah Transaksi', 'Total (Rp)'],
-      ['CASH', number(payment.cash?.count), number(payment.cash?.total)],
-      ['QRIS', number(payment.qris?.count), number(payment.qris?.total)],
-      ['QRIS Terverifikasi', number(payment.qris?.recorded?.count), number(payment.qris?.recorded?.total)],
-      ['QRIS Menunggu', number(payment.qris?.pendingReconciliation?.count), number(payment.qris?.pendingReconciliation?.total)],
-    ],
-    [
-      ['Produk', 'Varian', 'Qty', 'Total (Rp)'],
-      ...products.map((item) => [
-        item.productName || '-',
-        item.variantName || '-',
-        number(item.quantity),
-        number(item.total),
-      ]),
-    ],
-    [
-      ['Kategori', 'Jumlah Transaksi', 'Total (Rp)'],
-      ...categories.map((item) => [
-        item.categoryName || '-',
-        number(item.count),
-        number(item.total),
-      ]),
-    ],
+    { name: "Ringkasan", ...summarySheet },
+    { name: "Pembayaran", ...paymentSheet },
+    { name: "Produk", ...productSheet },
+    { name: "Kategori", ...categorySheet },
   ];
 
   const encoder = new TextEncoder();
@@ -356,10 +749,7 @@ export function createReportXlsx(report, periodLabel, outletLabel) {
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
     `<sheets>` +
     sheets
-      .map((_, index) => {
-        const names = ['Ringkasan', 'Pembayaran', 'Produk', 'Kategori'];
-        return `<sheet name="${names[index]}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`;
-      })
+      .map((sheet, index) => `<sheet name="${xmlEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
       .join('') +
     `</sheets></workbook>`;
 
@@ -373,11 +763,35 @@ export function createReportXlsx(report, periodLabel, outletLabel) {
 
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>` +
-    `<fills count="1"><fill><patternFill patternType="none"/></fill></fills>` +
-    `<borders count="1"><border/></borders>` +
+    `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>` +
+    `<fonts count="5">` +
+    `<font><sz val="11"/><name val="Calibri"/></font>` +
+    `<font><b/><sz val="11"/><name val="Calibri"/></font>` +
+    `<font><b/><sz val="16"/><color rgb="FFA90D16"/><name val="Calibri"/></font>` +
+    `<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>` +
+    `<font><i/><sz val="10"/><color rgb="FF6B6B6B"/><name val="Calibri"/></font>` +
+    `</fonts>` +
+    `<fills count="3">` +
+    `<fill><patternFill patternType="none"/></fill>` +
+    `<fill><patternFill patternType="gray125"/></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFA90D16"/><bgColor indexed="64"/></patternFill></fill>` +
+    `</fills>` +
+    `<borders count="3">` +
+    `<border/>` +
+    `<border><bottom style="thin"><color rgb="FFD8D8D8"/></bottom></border>` +
+    `<border><top style="thin"><color rgb="FFA90D16"/></top></border>` +
+    `</borders>` +
     `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-    `<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>` +
+    `<cellXfs count="8">` +
+    `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+    `<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+    `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+    `<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>` +
+    `<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>` +
+    `<xf numFmtId="164" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>` +
+    `<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+    `<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>` +
+    `</cellXfs>` +
     `</styleSheet>`;
 
   const files = [
@@ -388,10 +802,10 @@ export function createReportXlsx(report, periodLabel, outletLabel) {
     { name: 'xl/styles.xml', data: encoder.encode(styles) },
   ];
 
-  sheets.forEach((rows, index) => {
+  sheets.forEach((sheet, index) => {
     files.push({
       name: `xl/worksheets/sheet${index + 1}.xml`,
-      data: encoder.encode(sheetXml(rows)),
+      data: encoder.encode(sheetXml(sheet)),
     });
   });
 

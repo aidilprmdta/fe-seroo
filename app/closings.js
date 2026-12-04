@@ -98,6 +98,7 @@ export default function ClosingsScreen() {
   const [differenceReason, setDifferenceReason] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
   const [reopenTarget, setReopenTarget] = useState(null);
   const [reopenReason, setReopenReason] = useState('');
   const [reopening, setReopening] = useState(false);
@@ -147,36 +148,59 @@ export default function ClosingsScreen() {
   }, [loadClosings]);
 
   const handleOpenCash = useCallback(async () => {
+    setError(null);
+    setSuccess(null);
+    if (!periodKey.trim()) {
+      setError('Pilih periode (tanggal) kas awal terlebih dahulu.');
+      return;
+    }
+    if (!(Number(openData.openingCash) >= 0) || openData.openingCash === '') {
+      setError('Uang muka kas awal wajib diisi.');
+      return;
+    }
     try {
       const closingsApi = createClosingsApi({ request: createApiRequestWrapper(apiRequest) });
       await closingsApi.createCashOpening(outletId, {
-        periodKey,
+        periodKey: periodKey.trim(),
         openingCash: Number(openData.openingCash),
       });
-      setPeriodKey('');
+      // Periode dipertahankan supaya preview & rekonsiliasi memakai tanggal yang sama.
       setOpenData({ openingCash: '' });
+      setSuccess(`Kas awal periode ${periodKey} tersimpan.`);
       loadClosings();
     } catch (err) {
       setError(err?.message || 'Kas awal gagal disimpan.');
     }
-  }, [outletId, periodKey, openData.openingCash, loadClosings]);
+  }, [outletId, periodKey, openData.openingCash, loadClosings, apiRequest]);
 
   const handleReconcile = useCallback(async () => {
+    setError(null);
+    setSuccess(null);
+    if (!periodKey.trim()) {
+      setError('Pilih periode (tanggal) rekonsiliasi terlebih dahulu.');
+      return;
+    }
+    if (actualCash === '' || !(Number(actualCash) >= 0)) {
+      setError('Kas fisik wajib diisi.');
+      return;
+    }
     try {
       const closingsApi = createClosingsApi({ request: createApiRequestWrapper(apiRequest) });
       await closingsApi.createClosing(outletId, {
+        clientTransactionId: uuidv4(),
         closingType: 'DAILY',
-        periodKey,
+        periodKey: periodKey.trim(),
         actualCash: Number(actualCash),
-        differenceReason,
+        ...(differenceReason.trim() ? { differenceReason: differenceReason.trim() } : {}),
       });
       setActualCash('');
       setDifferenceReason('');
+      setSuccess(`Closing periode ${periodKey} tersimpan.`);
       loadClosings();
     } catch (err) {
       setError(err?.message || 'Closing gagal disimpan.');
     }
-  }, [outletId, periodKey, actualCash, differenceReason, loadClosings]);
+  }, [outletId, periodKey, actualCash, differenceReason, loadClosings, apiRequest]);
 
   const openReopen = useCallback((closing) => {
     setReopenTarget(closing);
@@ -325,6 +349,7 @@ export default function ClosingsScreen() {
     >
       <View style={styles.innerContent}>
         {error && <Notice message={error} type="error" />}
+        {!error && success && <Notice message={success} type="success" />}
 
         {closings[0] &&
           (closings[0].status === 'REOPENED' || Number(closings[0].unfinishedCount) > 0) && (
@@ -355,7 +380,11 @@ export default function ClosingsScreen() {
         <View style={styles.modeRow}>
           <TouchableOpacity
             style={[styles.modeBtn, mode === 'cash' && styles.modeBtnActive]}
-            onPress={() => setMode('cash')}
+            onPress={() => {
+              setMode('cash');
+              setError(null);
+              setSuccess(null);
+            }}
           >
             <Icon
               name="cash-outline"
@@ -368,7 +397,11 @@ export default function ClosingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.modeBtn, mode === 'actual' && styles.modeBtnActive]}
-            onPress={() => setMode('actual')}
+            onPress={() => {
+              setMode('actual');
+              setError(null);
+              setSuccess(null);
+            }}
           >
             <Icon
               name="wallet-outline"

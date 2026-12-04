@@ -1,10 +1,10 @@
 // CrewReceiptPreviewScreen — struk dari transaksi yang dipilih + cetak/bagikan
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, Share, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, Share, ActivityIndicator, Platform } from 'react-native';
 import * as Print from 'expo-print';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
-import { colors, spacing, typography, radii } from '../../src/theme/tokens';
+import { colors, spacing, typography } from '../../src/theme/tokens';
 import Card from '../../src/components/Card';
 import BaseButton from '../../src/components/BaseButton';
 import AppShell from '../../src/components/AppShell';
@@ -12,6 +12,7 @@ import EmptyState from '../../src/components/EmptyState';
 import Notice from '../../src/components/Notice';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
+import { printHtmlViaIframe } from '../../src/lib/printReceipt';
 import { buildReceiptSummary, extractOrderFromResponse } from '../../src/pos/receiptState';
 import { getOutletLabel, paymentMethodLabel } from '../../src/auth/routePolicy';
 
@@ -177,7 +178,9 @@ export default function CrewReceiptPreviewScreen() {
     if (!order) return;
     setPrinting(true);
     try {
-      await Print.printAsync({ html: buildReceiptHtml() });
+      const html = buildReceiptHtml();
+      if (Platform.OS === 'web' && printHtmlViaIframe(html)) return;
+      await Print.printAsync({ html });
     } catch {
       Alert.alert(
         'Cetak gagal',
@@ -327,11 +330,6 @@ export default function CrewReceiptPreviewScreen() {
                 style={styles.actionButton}
               />
             </View>
-
-            <Notice
-              message={`Struk ini menampilkan data transaksi #${receipt.orderNumber} sesuai pilihan Anda.`}
-              type="info"
-            />
           </>
         )}
       </View>
@@ -351,6 +349,7 @@ const styles = StyleSheet.create({
   receiptCard: {
     padding: spacing.md,
     gap: spacing.sm,
+    backgroundColor: colors.light.surface,
   },
   receiptTop: {
     alignItems: 'center',
@@ -359,7 +358,7 @@ const styles = StyleSheet.create({
   receiptTitle: {
     ...typography.fontFamily.display,
     fontSize: 22,
-    color: colors.light.primary,
+    color: colors.light.textPrimary,
     fontWeight: 'bold',
   },
   receiptOutlet: {
@@ -380,10 +379,9 @@ const styles = StyleSheet.create({
   receiptItemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: spacing.sm,
-    backgroundColor: colors.light.surfaceSecondary,
-    borderRadius: radii.md,
+    alignItems: 'flex-start',
+    paddingVertical: spacing.xs,
+    gap: spacing.sm,
   },
   receiptItemMain: {
     flex: 1,
@@ -407,18 +405,20 @@ const styles = StyleSheet.create({
   receiptItemPrice: {
     ...typography.fontFamily.bold,
     fontSize: 11,
-    color: colors.light.primary,
+    color: colors.light.textPrimary,
   },
+  // Garis putus-putus seperti struk kertas.
   receiptDivider: {
-    height: 1,
-    backgroundColor: colors.light.border,
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.light.border,
     marginVertical: spacing.sm,
   },
   receiptTotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   receiptTotalLabel: {
     ...typography.fontFamily.medium,
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   receiptTotalValueBold: {
     ...typography.fontFamily.bold,
     fontSize: 14,
-    color: colors.light.primary,
+    color: colors.light.textPrimary,
   },
   receiptBottom: {
     alignItems: 'center',

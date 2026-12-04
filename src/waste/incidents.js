@@ -43,6 +43,9 @@ export function buildIncidentRows({ wasteRecords = [], lossReports = [] } = {}) 
     date: toIso(report.createdAt),
     reporter: report.reportedBy?.name || null,
     review: report.status || null,
+    reviewedBy: report.reviewedBy || null,
+    reviewedAt: report.reviewedAt || null,
+    reviewNote: report.reviewNote || null,
   }));
 
   return [...lossRows, ...wasteRows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));

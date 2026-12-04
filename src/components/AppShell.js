@@ -112,17 +112,30 @@ export default function AppShell({
 }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { selection, apiRequest, logout } = useAuth();
+  const { user, selection, apiRequest, logout } = useAuth();
   const outletId = selection?.activeOutletId;
+  const membership = user?.memberships?.find((item) => item.outletId === outletId);
+  // Beberapa layar masih mengirim id internal sebagai label; jangan tampilkan itu.
+  const outletNameOrNull = (value) => {
+    if (!value || value === 'Outlet' || value === outletId) return null;
+    return /^c[a-z0-9]{20,}$/i.test(value) ? null : value;
+  };
+  const outletName =
+    outletNameOrNull(outletLabel) || membership?.outletName || 'Outlet';
+  const scopeName = outletNameOrNull(scopeLabel) || outletName;
+  // Identitas ditampilkan sebagai nama & nama outlet, bukan id internal / role mentah.
+  const displayName = user?.name || roleLabel || 'Seroo';
+  const initials = (value) =>
+    String(value || 'S')
+      .split(/[\s_]+/)
+      .filter(Boolean)
+      .map((word) => word[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
   const isTablet = width >= 768;
   const items = NAV[navRole]?.[isTablet ? 'tablet' : 'phone'] || [];
-  const roleInitials = (roleLabel || navRole || 'SR')
-    .split(/[\s_]+/)
-    .filter(Boolean)
-    .map((word) => word[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const avatarInitials = initials(displayName);
   const [unreadCount, setUnreadCount] = useState(0);
 
   const loadUnread = useCallback(async () => {
@@ -228,13 +241,11 @@ export default function AppShell({
 
             <View style={styles.sidebarProfile}>
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {(roleLabel || 'SR').slice(0, 2).toUpperCase()}
-                </Text>
+                <Text style={styles.avatarText}>{initials(displayName)}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.profileName}>{roleLabel || 'Seroo'}</Text>
-                <Text style={styles.profileOutlet}>{outletLabel}</Text>
+                <Text style={styles.profileName} numberOfLines={1}>{displayName}</Text>
+                <Text style={styles.profileOutlet} numberOfLines={1}>{outletName}</Text>
               </View>
             </View>
             <View style={styles.sidebarFooter}>
@@ -255,7 +266,7 @@ export default function AppShell({
               </Text>
               <View style={styles.phoneHeaderActions}>
                 <View style={styles.outletBadge}>
-                  <Text style={styles.outletBadgeText}>{outletLabel}</Text>
+                  <Text style={styles.outletBadgeText} numberOfLines={1}>{outletName}</Text>
                 </View>
                 {renderBell()}
                 <TouchableOpacity
@@ -264,7 +275,7 @@ export default function AppShell({
                   onPress={() => router.push('/profile')}
                   accessibilityLabel="Buka profil"
                 >
-                  <Text style={styles.phoneAvatarText}>{roleInitials}</Text>
+                  <Text style={styles.phoneAvatarText}>{avatarInitials}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -302,7 +313,7 @@ export default function AppShell({
                 {renderBell()}
                 <View style={styles.phoneScope}>
                   <Text style={styles.phoneScopeText} numberOfLines={1}>
-                    {scopeLabel || outletLabel}
+                    {scopeName}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -311,7 +322,7 @@ export default function AppShell({
                   onPress={() => router.push('/profile')}
                   accessibilityLabel="Buka profil"
                 >
-                  <Text style={styles.phoneAvatarText}>{roleInitials}</Text>
+                  <Text style={styles.phoneAvatarText}>{avatarInitials}</Text>
                 </TouchableOpacity>
               </View>
             </View>

@@ -537,8 +537,10 @@ export default function ExpensesScreen() {
             label="Tambah pengeluaran"
             size="lg"
             fullWidth
-            onPress={() => {
+            onPress={async () => {
               setError(null);
+              // Muat ulang kategori supaya modal tidak memakai hasil muat awal yang gagal.
+              await loadCategories();
               setModal('create');
             }}
           />
@@ -637,9 +639,14 @@ export default function ExpensesScreen() {
                 </TouchableOpacity>
               ))
             ) : (
-              <Text style={styles.emptyCategoriesText}>
-                Tidak ada kategori tersedia
-              </Text>
+              <View style={styles.emptyCategoriesBox}>
+                <Text style={styles.emptyCategoriesText}>
+                  Belum ada kategori pengeluaran yang aktif di server.
+                </Text>
+                <TouchableOpacity onPress={loadCategories}>
+                  <Text style={styles.emptyCategoriesAction}>Muat ulang kategori</Text>
+                </TouchableOpacity>
+              </View>
             )}
           </View>
           <Input
@@ -976,12 +983,18 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textPrimary,
   },
+  emptyCategoriesBox: { gap: spacing.xs, paddingVertical: spacing.xs },
   emptyCategoriesText: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
     fontStyle: 'italic',
-    paddingVertical: spacing.xs,
+  },
+  emptyCategoriesAction: {
+    ...typography.fontFamily.medium,
+    ...typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.primary,
   },
   modalFooter: { gap: spacing.sm },
   successText: {

@@ -73,17 +73,14 @@ export default function LossReportsScreen() {
       const api = getApi();
       const params = filterStatus !== 'ALL' ? { status: filterStatus } : {};
       const res = await api.listLossReports(outletId, params);
-      const list = res?.data || [];
+      // createLossReportsApi sudah mengembalikan array laporan (bukan envelope).
+      const list = Array.isArray(res) ? res : res?.data ?? [];
       setReports(list);
-      if (res?.meta?.summary) {
-        setSummary(res.meta.summary);
-      } else {
-        const s = { PENDING: 0, CONFIRMED: 0, REJECTED: 0 };
-        list.forEach((r) => {
-          if (s[r.status] !== undefined) s[r.status]++;
-        });
-        setSummary(s);
-      }
+      const s = { PENDING: 0, CONFIRMED: 0, REJECTED: 0 };
+      list.forEach((r) => {
+        if (s[r.status] !== undefined) s[r.status]++;
+      });
+      setSummary(s);
 
       // Load stock items if not loaded
       if (stocks.length === 0) {
@@ -120,7 +117,7 @@ export default function LossReportsScreen() {
       setFormError('Pilih item inventaris yang hilang.');
       return;
     }
-    const numQty = Number(quantity);
+    const numQty = Number(quantity.replace(',', '.'));
     if (!quantity.trim() || isNaN(numQty) || numQty <= 0) {
       setFormError('Jumlah kehilangan harus angka lebih dari 0.');
       return;
@@ -135,7 +132,7 @@ export default function LossReportsScreen() {
       const api = getApi();
       await api.createLossReport(outletId, {
         inventoryItemId: selectedItemId,
-        quantity: quantity.trim(),
+        quantity: String(numQty),
         reason: reason.trim(),
         description: description.trim() || undefined,
       });
@@ -296,6 +293,13 @@ export default function LossReportsScreen() {
                 );
               })}
             </ScrollView>
+
+            {stocks.length === 0 ? (
+              <Text style={styles.emptyItemHint}>
+                Belum ada item stok untuk outlet ini. Item muncul setelah Manager mencatat
+                stok masuk, atau daftar stok gagal dimuat: tarik layar untuk muat ulang.
+              </Text>
+            ) : null}
 
             {selectedStockItem ? (
               <Text style={styles.selectedItemNote}>
@@ -637,6 +641,11 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.xs,
     color: colors.primary,
     fontWeight: '600',
+    marginBottom: spacing.sm,
+  },
+  emptyItemHint: {
+    fontSize: typography.sizes.xs,
+    color: colors.textMuted,
     marginBottom: spacing.sm,
   },
   submitBtn: {

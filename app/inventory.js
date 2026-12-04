@@ -56,9 +56,13 @@ export default function InventoryScreen() {
     try {
       const inventoryApi = createInventoryApi({ request: createApiRequestWrapper(apiRequest) });
       const data = await inventoryApi.getStock(outletId, { page: 1, pageSize: 50 });
-      setStocks(data?.data?.stocks || []);
+      const items = data?.data?.stocks || [];
+      setStocks(items);
+      return items;
     } catch (err) {
       setError(err?.message || 'Stok gagal dimuat.');
+      setStocks([]);
+      return [];
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -80,15 +84,17 @@ export default function InventoryScreen() {
     loadMovements();
   }, [loadStock, loadMovements]);
 
-  const openModal = useCallback((nextMode) => {
+  const openModal = useCallback(async (nextMode) => {
     setMode(nextMode);
-    setInventoryItemId('');
     setQuantity('');
     setDirection('INCREASE');
     setNote('');
     setError(null);
+    // Muat ulang daftar item supaya modal tidak kosong bila muat awal gagal.
+    const items = await loadStock();
+    setInventoryItemId(items[0]?.inventoryItemId ?? '');
     setModalVisible(true);
-  }, []);
+  }, [loadStock]);
 
   const handleSubmit = useCallback(async () => {
     setError(null);
@@ -247,7 +253,7 @@ export default function InventoryScreen() {
 
           <Text style={styles.modalLabel}>Item Stok</Text>
           <View style={styles.itemChips}>
-            {stocks.slice(0, 12).map((item, idx) => {
+            {stocks.map((item, idx) => {
               const itemId = item.inventoryItemId ?? item.id ?? `inv-${idx}`;
               return (
                 <TouchableOpacity
@@ -262,12 +268,12 @@ export default function InventoryScreen() {
               );
             })}
           </View>
-          <Input
-            label="Atau masukkan ID item"
-            value={inventoryItemId}
-            onChangeText={setInventoryItemId}
-            placeholder="ID item stok"
-          />
+          {stocks.length === 0 ? (
+            <Text style={styles.text}>
+              Belum ada item stok di outlet ini. Item muncul setelah stok masuk dicatat, atau daftar
+              stok gagal dimuat: tutup lalu buka kembali formulir ini.
+            </Text>
+          ) : null}
           <Input
             label="Jumlah"
             value={quantity}

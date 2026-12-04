@@ -28,7 +28,7 @@ export default function Notice({ message, type = 'info', style }) {
 
 const styles = StyleSheet.create({
   container: {
-    margin: spacing.md,
+    // Jarak antar elemen diatur container pemanggil (gap/padding), bukan margin bawaan.
     padding: spacing.md,
     borderRadius: radii.md,
     gap: spacing.xs,

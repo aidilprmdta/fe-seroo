@@ -1,7 +1,7 @@
 // WasteDetailScreen — detail insiden waste / kehilangan (read-only)
 // Figma: 10 · Owner Mitra · Detail insiden waste dan kehilangan · Tablet
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import Icon from '../src/components/Icon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
@@ -15,13 +15,17 @@ import BaseButton from '../src/components/BaseButton';
 import EmptyState from '../src/components/EmptyState';
 import AppShell from '../src/components/AppShell';
 import Notice from '../src/components/Notice';
-import { INCIDENT_KIND, findIncident, reviewBadge } from '../src/waste/incidents';
+import { INCIDENT_KIND, buildIncidentRows, reviewBadge } from '../src/waste/incidents';
 
 function formatDate(value) {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return date.toISOString().slice(0, 10);
+  return date.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 function DetailRow({ label, value }) {
@@ -39,6 +43,8 @@ export default function WasteDetailScreen() {
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection?.activeRole;
+  const outletLabel =
+    user?.memberships?.find((m) => m.outletId === outletId)?.outletName || 'Outlet';
   const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
   const navRole = isOwner ? 'ownerMitra' : activeRole === 'CREW' ? 'crew' : 'manager';
   const roleLabel = activeRole || 'CREW';
@@ -58,14 +64,12 @@ export default function WasteDetailScreen() {
       ]);
       const wasteBody = wasteResult.status === 'fulfilled' ? wasteResult.value : null;
       const lossBody = lossResult.status === 'fulfilled' ? lossResult.value : null;
-      const found = findIncident(
-        {
-          wasteRecords: wasteBody?.data?.waste || wasteBody?.waste || [],
-          lossReports: Array.isArray(lossBody) ? lossBody : lossBody?.data || [],
-        },
-        kind,
-        id,
-      );
+      // Dipetakan lewat buildIncidentRows agar format baris konsisten dengan daftar insiden.
+      const rows = buildIncidentRows({
+        wasteRecords: wasteBody?.data?.waste || wasteBody?.waste || [],
+        lossReports: Array.isArray(lossBody) ? lossBody : lossBody?.data || [],
+      });
+      const found = rows.find((row) => row.kind === kind && row.id === id) || null;
       setRecord(found);
       setError(found ? null : 'Insiden tidak ditemukan pada outlet aktif.');
     } catch (err) {
@@ -88,69 +92,64 @@ export default function WasteDetailScreen() {
       title={isLoss ? 'Detail Kehilangan' : 'Detail Waste'}
       subtitle="Informasi insiden dan hasil review Manager (read-only)."
       roleLabel={roleLabel}
-      outletLabel={outletId || 'Outlet'}
-      scopeLabel={outletId || 'Outlet'}
+      outletLabel={outletLabel}
+      scopeLabel={outletLabel}
       contentStyle={styles.container}
     >
-      <ScrollView>
-        {error && <Notice message={error} type="error" />}
-        {loading ? (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color={colors.light.primary} />
-          </View>
-        ) : !record ? (
-          <EmptyState icon={<Icon name="search-outline" size={40} />} title="Insiden tidak ditemukan" subtitle="Kembali ke daftar waste untuk memilih insiden lain." />
-        ) : (
-          <>
+      {error && <Notice message={error} type="error" />}
+      {loading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color={colors.light.primary} />
+        </View>
+      ) : !record ? (
+        <EmptyState icon={<Icon name="search-outline" size={40} />} title="Insiden tidak ditemukan" subtitle="Kembali ke daftar waste untuk memilih insiden lain." />
+      ) : (
+        <>
+          <Card style={styles.card}>
+            <View style={styles.summaryHeader}>
+              <Badge label={isLoss ? 'Kehilangan' : 'Waste'} variant={isLoss ? 'warning' : 'default'} size="sm" />
+              {review ? <Badge label={review.label} variant={review.tone} size="sm" /> : null}
+            </View>
+            <Text style={styles.cardTitle}>{record.itemName}</Text>
+            <Text style={styles.cardMeta}>
+              {formatDate(record.date)}
+              {record.reporter ? ` · dilaporkan oleh ${record.reporter}` : ''}
+            </Text>
+          </Card>
+
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Informasi insiden</Text>
+            <DetailRow label="Item" value={record.itemName} />
+            <DetailRow label="Jumlah" value={`${record.quantity} ${record.unit}`.trim()} />
+            <DetailRow label={isLoss ? 'Alasan' : 'Kategori'} value={record.category} />
+            <DetailRow label="Keterangan" value={record.description} />
+          </Card>
+
+          {isLoss && review ? (
             <Card style={styles.card}>
-              <View style={styles.summaryHeader}>
-                <Badge label={isLoss ? 'Kehilangan' : 'Waste'} variant={isLoss ? 'warning' : 'default'} size="sm" />
-                {review ? <Badge label={review.label} variant={review.tone} size="sm" /> : null}
-              </View>
-              <Text style={styles.cardTitle}>{record.itemName}</Text>
+              <Text style={styles.cardTitle}>Hasil review Manager</Text>
+              <DetailRow label="Status" value={review.label} />
+              <DetailRow label="Direview oleh" value={record.reviewedBy?.name} />
+              <DetailRow label="Waktu review" value={formatDate(record.reviewedAt)} />
+              <DetailRow label="Catatan" value={record.reviewNote} />
+              {record.review === 'PENDING' ? (
+                <Text style={styles.cardMeta}>Menunggu keputusan Manager outlet.</Text>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {isOwner ? (
+            <Card style={styles.card}>
               <Text style={styles.cardMeta}>
-                {isLoss ? 'Laporan kehilangan' : 'Catatan waste'} · {record.id}
-              </Text>
-              <Text style={styles.cardMeta}>
-                {formatDate(record.date)}
-                {record.reporter ? ` · dilaporkan ${record.reporter}` : ''}
+                Mode read-only: Owner Mitra memantau insiden dan hasil review, tetapi tidak dapat
+                mencatat, mengubah, atau mereview.
               </Text>
             </Card>
+          ) : null}
 
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Informasi insiden</Text>
-              <DetailRow label="Item" value={record.itemName} />
-              <DetailRow label="Jumlah" value={`${record.quantity} ${record.unit}`.trim()} />
-              <DetailRow label="Kategori / alasan" value={record.category} />
-              <DetailRow label="Keterangan" value={record.description} />
-            </Card>
-
-            {isLoss && review ? (
-              <Card style={styles.card}>
-                <Text style={styles.cardTitle}>Hasil review Manager</Text>
-                <DetailRow label="Status" value={review.label} />
-                <DetailRow label="Direview oleh" value={record.reviewedBy?.name} />
-                <DetailRow label="Waktu review" value={formatDate(record.reviewedAt)} />
-                <DetailRow label="Catatan" value={record.reviewNote} />
-                {record.review === 'PENDING' ? (
-                  <Text style={styles.cardMeta}>Menunggu keputusan Manager outlet.</Text>
-                ) : null}
-              </Card>
-            ) : null}
-
-            {isOwner ? (
-              <Card style={styles.card}>
-                <Text style={styles.cardMeta}>
-                  Mode read-only: Owner Mitra dapat memantau insiden dan hasil review, tetapi tidak
-                  dapat mencatat, mengubah, atau mereview.
-                </Text>
-              </Card>
-            ) : null}
-
-            <BaseButton label="Kembali ke daftar" onPress={() => router.back()} fullWidth size="lg" />
-          </>
-        )}
-      </ScrollView>
+          <BaseButton label="Kembali ke daftar" onPress={() => router.back()} fullWidth size="lg" />
+        </>
+      )}
     </AppShell>
   );
 }
@@ -158,7 +157,7 @@ export default function WasteDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md },
-  card: { gap: spacing.sm },
+  card: { padding: spacing.lg, gap: spacing.sm },
   summaryHeader: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   cardTitle: {
     ...typography.fontFamily.semibold,
@@ -171,12 +170,18 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
   },
-  detailRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xs },
+  detailRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.light.divider,
+  },
   detailLabel: {
     ...typography.fontFamily.medium,
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
-    width: 150,
+    width: 120,
   },
   detailValue: {
     ...typography.fontFamily.regular,

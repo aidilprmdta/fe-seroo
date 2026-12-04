@@ -18,6 +18,7 @@ import Badge from "../../src/components/Badge";
 import BarChart from "../../src/components/BarChart";
 import { createDashboardApi } from "../../src/dashboard/api";
 import { createCatalogApi } from "../../src/api/catalog";
+import { createApiRequestWrapper } from "../../src/api/api";
 import { createReportApi } from "../../src/reports/api";
 import { getSevenDaySales } from "../../src/dashboard/chartData";
 import { colors, spacing } from "../../src/theme/tokens";
@@ -56,7 +57,8 @@ export default function ManagerDashboardScreen() {
   );
 
   const catalogApi = useMemo(
-    () => createCatalogApi({ request: apiRequest }),
+    // createCatalogApi memakai request.get/patch, jadi butuh wrapper envelope API.
+    () => createCatalogApi({ request: createApiRequestWrapper(apiRequest) }),
     [apiRequest],
   );
 

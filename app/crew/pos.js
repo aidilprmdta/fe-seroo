@@ -309,7 +309,9 @@ export default function CrewPOSScreen() {
     let payments;
     if (paymentMethod === 'SPLIT') {
       if (paid <= 0 || paid >= total) {
-        setOrderError('Nominal CASH harus lebih dari 0 dan kurang dari total.');
+        setOrderError(
+          'Split payment: nominal CASH harus lebih dari 0 dan kurang dari total. Sisa tagihan dibayar via QRIS.',
+        );
         return;
       }
       payments = [
@@ -777,8 +779,12 @@ export default function CrewPOSScreen() {
             <Text style={styles.paymentSummaryValue}>Rp {formatRupiah(total)}</Text>
           </View>
           <View style={styles.paymentSummaryRow}>
-            <Text style={styles.paymentSummaryLabel}>Kembali</Text>
-            <Text style={styles.paymentSummaryValue}>Rp {formatRupiah(change)}</Text>
+            <Text style={styles.paymentSummaryLabel}>
+              {paymentMethod === 'SPLIT' ? 'Sisa QRIS' : 'Kembali'}
+            </Text>
+            <Text style={styles.paymentSummaryValue}>
+              Rp {formatRupiah(paymentMethod === 'SPLIT' ? Math.max(0, total - paid) : change)}
+            </Text>
           </View>
           <BaseButton
             label="Selesaikan Pesanan"

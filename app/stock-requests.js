@@ -41,6 +41,7 @@ export default function StockRequestsScreen() {
 
   const [requests, setRequests] = useState([]);
   const [stocks, setStocks] = useState([]);
+  const [stocksError, setStocksError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -74,9 +75,15 @@ export default function StockRequestsScreen() {
   const loadStocks = useCallback(async () => {
     try {
       const data = await getApi().inventoryApi.getStock(outletId);
-      setStocks(data?.data?.stocks || []);
-    } catch {
-      // item bisa diisi manual
+      const items = data?.data?.stocks || [];
+      setStocks(items);
+      setStocksError(null);
+      return items;
+    } catch (err) {
+      // Tampilkan penyebabnya: daftar kosong bisa berarti belum ada item atau request gagal.
+      setStocks([]);
+      setStocksError(err?.message || 'Daftar item stok gagal dimuat.');
+      return [];
     }
   }, [outletId, getApi]);
 
@@ -92,13 +99,18 @@ export default function StockRequestsScreen() {
     };
   }, [loadRequests, loadStocks, role]);
 
-  const openCreate = useCallback(() => {
-    const firstId = stocks[0]?.inventoryItemId ?? stocks[0]?.id ?? '';
-    setForm({ inventoryItemId: firstId, quantity: '', note: '' });
+  const openCreate = useCallback(async () => {
     setError(null);
     setSuccess(null);
+    // Muat ulang daftar item supaya modal tidak memakai hasil muat awal yang gagal.
+    const items = await loadStocks();
+    setForm({
+      inventoryItemId: items[0]?.inventoryItemId ?? items[0]?.id ?? '',
+      quantity: '',
+      note: '',
+    });
     setModal('create');
-  }, [stocks]);
+  }, [loadStocks]);
 
   const handleCreate = useCallback(async () => {
     setError(null);
@@ -248,6 +260,12 @@ export default function StockRequestsScreen() {
               );
             })}
           </View>
+          {stocks.length === 0 ? (
+            <Text style={styles.modalText}>
+              {stocksError ||
+                'Belum ada item stok yang bisa diminta. Item muncul setelah Manager mencatat stok masuk di outlet ini.'}
+            </Text>
+          ) : null}
           <Input label="Jumlah" value={form.quantity} onChangeText={(v) => setForm({ ...form, quantity: v })} placeholder="0" keyboardType="numeric" />
           <Input label="Catatan" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} placeholder="Opsional" />
         </View>
