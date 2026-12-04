@@ -123,6 +123,17 @@ function GuardedStack() {
 
           <Stack.Protected
             guard={isAllowedRoute(
+              ROUTES.adminCatalog,
+              memberships,
+              selection,
+            )}
+            redirectTo={landingRoute}
+          >
+            <Stack.Screen name="admin/catalog" />
+          </Stack.Protected>
+
+          <Stack.Protected
+            guard={isAllowedRoute(
               ROUTES.adminDashboard,
               memberships,
               selection,
@@ -130,7 +141,6 @@ function GuardedStack() {
             redirectTo={landingRoute}
           >
             <Stack.Screen name="admin/dashboard" />
-            <Stack.Screen name="admin/catalog" />
             <Stack.Screen name="admin/accounts" />
             <Stack.Screen name="admin/audit" />
             <Stack.Screen name="admin/outlets" />

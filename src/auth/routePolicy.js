@@ -220,8 +220,20 @@ export function isAllowedRoute(pathname, memberships, context) {
       membership.role === context?.activeRole
     );
   }
+  if (pathname === ROUTES.adminCatalog) {
+    // Master menu: Admin Pusat (produk global) atau Owner Mitra (menu outletnya).
+    const membership = getSelectedMembership(
+      memberships,
+      context?.activeOutletId,
+    );
+    return (
+      (membership?.role === "ADMIN_PUSAT" ||
+        membership?.role === "OWNER_MITRA" ||
+        membership?.role === "OWNER") &&
+      membership.role === context?.activeRole
+    );
+  }
   if (
-    pathname === ROUTES.adminCatalog ||
     pathname === ROUTES.adminAccounts ||
     pathname === ROUTES.adminAudit ||
     pathname === ROUTES.adminDashboard ||

@@ -227,6 +227,26 @@ test("ADMIN_PUSAT lands on admin catalog and OWNER_MITRA lands on owner dashboar
   );
   assert.equal(
     isAllowedRoute(ROUTES.adminCatalog, ownerMitraMemberships, { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" }),
+    true,
+  );
+  // Owner Mitra tidak boleh masuk layar admin lain
+  assert.equal(
+    isAllowedRoute(ROUTES.adminAccounts, ownerMitraMemberships, { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" }),
+    false,
+  );
+  assert.equal(
+    isAllowedRoute(ROUTES.adminDashboard, ownerMitraMemberships, { activeOutletId: "outlet-rumbai", activeRole: "OWNER_MITRA" }),
+    false,
+  );
+  // Manager & Crew tetap tidak boleh master menu
+  const managerMemberships = [{ outletId: "outlet-rumbai", role: "MANAGER" }];
+  assert.equal(
+    isAllowedRoute(ROUTES.adminCatalog, managerMemberships, { activeOutletId: "outlet-rumbai", activeRole: "MANAGER" }),
+    false,
+  );
+  const crewMemberships = [{ outletId: "outlet-rumbai", role: "CREW" }];
+  assert.equal(
+    isAllowedRoute(ROUTES.adminCatalog, crewMemberships, { activeOutletId: "outlet-rumbai", activeRole: "CREW" }),
     false,
   );
   assert.equal(

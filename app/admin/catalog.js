@@ -24,6 +24,7 @@ import PrimaryButton from "../../src/components/PrimaryButton";
 import AppShell from "../../src/components/AppShell";
 import Badge from "../../src/components/Badge";
 import { createCatalogAdminApi } from "../../src/catalog/api";
+import { getOutletLabel } from "../../src/auth/routePolicy";
 import {
   activeProducts,
   priceColumn,
@@ -42,9 +43,20 @@ function changedVariants(product, priceInputs) {
 }
 
 export default function AdminCatalogScreen() {
-  const { apiRequest, notice: authNotice } = useAuth();
+  const { user, selection, apiRequest, notice: authNotice } = useAuth();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+
+  const outletId = selection?.activeOutletId ?? null;
+  const isAdminPusat = (user?.memberships ?? []).some(
+    (membership) => membership.role === "ADMIN_PUSAT",
+  );
+  const outletName = getOutletLabel(user, outletId);
+  // Admin Pusat mengelola produk global; Owner Mitra hanya menu outletnya.
+  const scopeOutletId = isAdminPusat ? null : outletId;
+  const scopeFields = scopeOutletId ? { outletId: scopeOutletId } : {};
+  const canEdit = (product) =>
+    isAdminPusat || (Boolean(product.outletId) && product.outletId === outletId);
 
   const api = useMemo(
     () => createCatalogAdminApi({ request: apiRequest }),
@@ -82,14 +94,14 @@ export default function AdminCatalogScreen() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getCatalog();
+      const res = await api.getCatalog(scopeOutletId);
       setCatalog(res);
     } catch (err) {
       setError(err.message || "Gagal memuat katalog brand.");
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, scopeOutletId]);
 
   useEffect(() => {
     loadCatalog();
@@ -106,7 +118,7 @@ export default function AdminCatalogScreen() {
     [catalog.products],
   );
 
-  const openPriceEditor = useCallback((product) => {
+  const openPriceEditor = (product) => {
     setError(null);
     setSuccessMsg(null);
     setPriceInputs(
@@ -118,24 +130,24 @@ export default function AdminCatalogScreen() {
       ),
     );
     setPriceProduct(product);
-  }, []);
+  };
 
-  const closePriceEditor = useCallback(() => {
+  const closePriceEditor = () => {
     setPriceProduct(null);
     setPriceInputs({});
-  }, []);
+  };
 
-  const openImageEditor = useCallback((product) => {
+  const openImageEditor = (product) => {
     setError(null);
     setSuccessMsg(null);
     setImageInput(product.imageUrl ?? "");
     setImageProduct(product);
-  }, []);
+  };
 
-  const closeImageEditor = useCallback(() => {
+  const closeImageEditor = () => {
     setImageProduct(null);
     setImageInput("");
-  }, []);
+  };
 
   const handleSaveImage = async () => {
     if (!imageProduct) return;
@@ -143,7 +155,7 @@ export default function AdminCatalogScreen() {
     setSavingImage(true);
     setError(null);
     try {
-      await api.updateProduct(imageProduct.id, { imageUrl });
+      await api.updateProduct(imageProduct.id, { imageUrl, ...scopeFields });
       closeImageEditor();
       setSuccessMsg(
         imageUrl
@@ -163,7 +175,7 @@ export default function AdminCatalogScreen() {
     setDeletingProduct(true);
     setError(null);
     try {
-      await api.updateProduct(deleteTarget.id, { isActive: false });
+      await api.updateProduct(deleteTarget.id, { isActive: false, ...scopeFields });
       setDeleteTarget(null);
       setSuccessMsg(
         `${deleteTarget.name} dihapus dari daftar menu dan katalog POS.`,
@@ -193,6 +205,7 @@ export default function AdminCatalogScreen() {
           { name: "Regular", price: regPrice },
           { name: "Large", price: lrgPrice },
         ],
+        ...scopeFields,
       });
       setShowAddProductModal(false);
       setProdName("");
@@ -229,7 +242,10 @@ export default function AdminCatalogScreen() {
     setError(null);
     try {
       for (const variant of changes) {
-        await api.updateVariant(variant.id, { price: priceInputs[variant.id] });
+        await api.updateVariant(variant.id, {
+          price: priceInputs[variant.id],
+          ...scopeFields,
+        });
       }
       closePriceEditor();
       setSuccessMsg("Harga varian berhasil diperbarui dan berlaku di seluruh outlet.");
@@ -245,13 +261,17 @@ export default function AdminCatalogScreen() {
 
   return (
     <AppShell
-      navRole="ownerPusat"
+      navRole={isAdminPusat ? "ownerPusat" : "ownerMitra"}
       active="menu"
-      title="Master menu Seroo"
-      subtitle="Produk dan ukuran dikelola pusat. Harga berlaku sebagai master dan tersimpan sebagai snapshot."
-      roleLabel="OWNER PUSAT"
-      outletLabel="AKSES GLOBAL"
-      scopeLabel="AKSES GLOBAL"
+      title={isAdminPusat ? "Master menu Seroo" : "Menu & harga outlet"}
+      subtitle={
+        isAdminPusat
+          ? "Produk dan ukuran dikelola pusat. Harga berlaku sebagai master dan tersimpan sebagai snapshot."
+          : `Menu dan harga untuk ${outletName}. Produk pusat hanya bisa dilihat.`
+      }
+      roleLabel={isAdminPusat ? "OWNER PUSAT" : "OWNER MITRA"}
+      outletLabel={isAdminPusat ? "AKSES GLOBAL" : outletName}
+      scopeLabel={isAdminPusat ? "AKSES GLOBAL" : outletName}
     >
       <View style={styles.container}>
         {authNotice ? <Notice type="info">{authNotice}</Notice> : null}
@@ -310,27 +330,33 @@ export default function AdminCatalogScreen() {
                         {priceColumn(product)}
                       </Text>
                       <View style={styles.colActions}>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Atur harga ${product.name}`}
-                          onPress={() => openPriceEditor(product)}
-                        >
-                          <Text style={styles.editLink}>Harga</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Ganti gambar ${product.name}`}
-                          onPress={() => openImageEditor(product)}
-                        >
-                          <Text style={styles.editLink}>Gambar</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Hapus ${product.name}`}
-                          onPress={() => setDeleteTarget(product)}
-                        >
-                          <Text style={styles.deleteLink}>Hapus</Text>
-                        </Pressable>
+                        {canEdit(product) ? (
+                          <>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Atur harga ${product.name}`}
+                              onPress={() => openPriceEditor(product)}
+                            >
+                              <Text style={styles.editLink}>Harga</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Ganti gambar ${product.name}`}
+                              onPress={() => openImageEditor(product)}
+                            >
+                              <Text style={styles.editLink}>Gambar</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Hapus ${product.name}`}
+                              onPress={() => setDeleteTarget(product)}
+                            >
+                              <Text style={styles.deleteLink}>Hapus</Text>
+                            </Pressable>
+                          </>
+                        ) : (
+                          <Text style={styles.readOnlyNote}>Produk pusat</Text>
+                        )}
                       </View>
                     </View>
                   ))}
@@ -344,8 +370,16 @@ export default function AdminCatalogScreen() {
                     >
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Atur harga ${product.name}`}
-                        onPress={() => openPriceEditor(product)}
+                        accessibilityLabel={
+                          canEdit(product)
+                            ? `Atur harga ${product.name}`
+                            : `${product.name} produk pusat`
+                        }
+                        onPress={
+                          canEdit(product)
+                            ? () => openPriceEditor(product)
+                            : undefined
+                        }
                         style={styles.rowTopLine}
                       >
                         <View style={styles.rowMain}>
@@ -363,27 +397,33 @@ export default function AdminCatalogScreen() {
                         />
                       </Pressable>
                       <View style={styles.rowActions}>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Atur harga ${product.name}`}
-                          onPress={() => openPriceEditor(product)}
-                        >
-                          <Text style={styles.editLink}>Harga</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Ganti gambar ${product.name}`}
-                          onPress={() => openImageEditor(product)}
-                        >
-                          <Text style={styles.editLink}>Gambar</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Hapus ${product.name}`}
-                          onPress={() => setDeleteTarget(product)}
-                        >
-                          <Text style={styles.deleteLink}>Hapus</Text>
-                        </Pressable>
+                        {canEdit(product) ? (
+                          <>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Atur harga ${product.name}`}
+                              onPress={() => openPriceEditor(product)}
+                            >
+                              <Text style={styles.editLink}>Harga</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Ganti gambar ${product.name}`}
+                              onPress={() => openImageEditor(product)}
+                            >
+                              <Text style={styles.editLink}>Gambar</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Hapus ${product.name}`}
+                              onPress={() => setDeleteTarget(product)}
+                            >
+                              <Text style={styles.deleteLink}>Hapus</Text>
+                            </Pressable>
+                          </>
+                        ) : (
+                          <Text style={styles.readOnlyNote}>Produk pusat</Text>
+                        )}
                       </View>
                     </View>
                   ))}
@@ -415,7 +455,9 @@ export default function AdminCatalogScreen() {
             <View style={styles.modalBox}>
               <Text style={styles.modalTitle}>Tambah produk</Text>
               <Text style={styles.modalSubtitle}>
-                Produk baru langsung masuk katalog POS seluruh outlet mitra.
+                {isAdminPusat
+                  ? "Produk baru langsung masuk katalog POS seluruh outlet mitra."
+                  : `Produk baru hanya berlaku untuk ${outletName}.`}
               </Text>
 
               <Text style={styles.fieldLabel}>Nama produk *</Text>
@@ -753,6 +795,11 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     fontSize: 12,
     color: colors.light.danger,
+  },
+  readOnlyNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textTertiary,
   },
   footerBand: {
     backgroundColor: colors.light.surfaceMuted,

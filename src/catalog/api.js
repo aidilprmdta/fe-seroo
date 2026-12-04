@@ -17,8 +17,10 @@ function invalidResponse() {
 
 export function createCatalogAdminApi({ request }) {
   return {
-    async getCatalog() {
-      const path = `/api/v1/admin/catalog/products`;
+    async getCatalog(outletId) {
+      const path = outletId
+        ? `/api/v1/admin/catalog/products?outletId=${encodeURIComponent(outletId)}`
+        : `/api/v1/admin/catalog/products`;
       const data = await request(path);
       if (!data || !Array.isArray(data.products) || !Array.isArray(data.addOns)) {
         throw invalidResponse();
