@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, Share, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
+import { navRoleForRole } from '../src/auth/routePolicy';
 import { colors, spacing, typography } from '../src/theme/tokens';
 import Card from '../src/components/Card';
 import Badge from '../src/components/Badge';
@@ -18,8 +19,7 @@ export default function ReportExportScreen() {
   const { user, selection } = useAuth();
   const outletId = selection?.activeOutletId;
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection?.activeRole;
-  const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
-  const navRole = isOwner ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const roleLabel = activeRole || 'Manager';
   const outletName = (user?.memberships ?? []).find((m) => m.outletId === outletId)?.outletName;
 

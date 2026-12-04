@@ -109,6 +109,32 @@ export function getOutletLabel(user, outletId, fallback = "Outlet") {
   return membership?.outletName || fallback;
 }
 
+const NAV_ROLE_BY_ROLE = {
+  ADMIN_PUSAT: "ownerPusat",
+  OWNER_MITRA: "ownerMitra",
+  OWNER: "ownerMitra",
+  CREW: "crew",
+  MANAGER: "manager",
+};
+
+// Sidebar/nav harus ikut role aktif; asumsi "selain owner = manager"
+// membuat Crew melihat menu Manager.
+export function navRoleForRole(role) {
+  return NAV_ROLE_BY_ROLE[role] ?? "manager";
+}
+
+export const PAYMENT_METHOD_LABELS = {
+  CASH: "Cash",
+  QRIS: "QRIS",
+  SPLIT: "Split (Cash + QRIS)",
+  SHOPEEFOOD_IN_APP: "ShopeeFood In-App",
+  SHOPEEFOOD_COD: "ShopeeFood COD",
+};
+
+export function paymentMethodLabel(method) {
+  return PAYMENT_METHOD_LABELS[method] || String(method || "-").replaceAll("_", " ");
+}
+
 export function isAllowedRoute(pathname, memberships, context) {
   if (pathname === ROUTES.login) {
     return false;

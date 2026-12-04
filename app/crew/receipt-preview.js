@@ -13,6 +13,7 @@ import Notice from '../../src/components/Notice';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
 import { buildReceiptSummary, extractOrderFromResponse } from '../../src/pos/receiptState';
+import { getOutletLabel, paymentMethodLabel } from '../../src/auth/routePolicy';
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -31,8 +32,7 @@ export default function CrewReceiptPreviewScreen() {
   const router = useRouter();
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
-  const outletName =
-    user?.memberships?.find((m) => m.outletId === outletId)?.outletName || outletId || 'Outlet';
+  const outletName = getOutletLabel(user, outletId);
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(Boolean(targetOrderId));
@@ -81,6 +81,22 @@ export default function CrewReceiptPreviewScreen() {
   const total = receipt?.total ?? 0;
   const createdAt = receipt?.createdAt ?? null;
   const cashier = receipt?.cashierName ?? '-';
+  const payments = Array.isArray(order?.payments) ? order.payments : [];
+  const paymentLines = payments.length
+    ? payments.map(
+        (payment) =>
+          `${paymentMethodLabel(payment.method)}: ${formatRupiah(payment.amount)}`,
+      )
+    : [`Pembayaran: ${paymentMethodLabel(order?.paymentMethod)}`];
+
+  // Baris add-on per item: "+ Jelly x1".
+  const itemAddOnLines = (item) =>
+    (Array.isArray(item.addOns) ? item.addOns : []).map(
+      (addOn) => `+ ${addOn.addOnName || addOn.name} x${addOn.quantity ?? 1}`,
+    );
+
+  const itemTotal = (item) =>
+    item.subtotal ?? Number(item.unitPrice || 0) * Number(item.quantity || 0);
 
   const buildReceiptText = () =>
     [
@@ -89,14 +105,14 @@ export default function CrewReceiptPreviewScreen() {
       createdAt ? createdAt.toLocaleString('id-ID') : '',
       `Kasir: ${cashier}`,
       '',
-      ...items.map(
-        (item) =>
-          `${item.productName}${item.variantName ? ` (${item.variantName})` : ''} x${item.quantity} = ${formatRupiah(item.subtotal ?? Number(item.unitPrice || 0) * item.quantity)}`,
-      ),
+      ...items.flatMap((item) => [
+        `${item.productName}${item.variantName ? ` (${item.variantName})` : ''} ${item.quantity} x ${formatRupiah(item.unitPrice)} = ${formatRupiah(itemTotal(item))}`,
+        ...itemAddOnLines(item).map((line) => `  ${line}`),
+      ]),
       '',
       `Subtotal: ${formatRupiah(subtotal)}`,
+      ...paymentLines,
       `Total: ${formatRupiah(total)}`,
-      `Pembayaran: ${order?.paymentMethod || '-'}`,
       '',
       'Terima kasih sudah berbelanja!',
     ].join('\n');
@@ -132,17 +148,26 @@ export default function CrewReceiptPreviewScreen() {
           .map(
             (item) => `<tr><td>${escapeHtml(item.productName)}${
               item.variantName ? ` (${escapeHtml(item.variantName)})` : ''
-            } x${item.quantity}</td><td class="right">${formatRupiah(
-              item.subtotal ?? Number(item.unitPrice || 0) * item.quantity,
-            )}</td></tr>`,
+            }<br /><small>${item.quantity} x ${formatRupiah(item.unitPrice)}</small>${itemAddOnLines(
+              item,
+            )
+              .map((line) => `<br /><small>${escapeHtml(line)}</small>`)
+              .join('')}</td><td class="right">${formatRupiah(itemTotal(item))}</td></tr>`,
           )
           .join('')}
       </table>
       <hr />
       <table>
         <tr><td>Subtotal</td><td class="right">${formatRupiah(subtotal)}</td></tr>
+        ${paymentLines
+          .map((line) => {
+            const [label, ...rest] = line.split(': ');
+            return `<tr><td>${escapeHtml(label)}</td><td class="right">${escapeHtml(
+              rest.join(': '),
+            )}</td></tr>`;
+          })
+          .join('')}
         <tr><td><b>Total</b></td><td class="right"><b>${formatRupiah(total)}</b></td></tr>
-        <tr><td>Pembayaran</td><td class="right">${escapeHtml(order?.paymentMethod || '-')}</td></tr>
       </table>
       <hr />
       <div class="center">Terima kasih sudah berbelanja!</div>
@@ -231,13 +256,22 @@ export default function CrewReceiptPreviewScreen() {
 
               {items.map((item, idx) => (
                 <View key={item.id || idx} style={styles.receiptItemRow}>
-                  <Text style={styles.receiptItemName}>
-                    {item.productName}
-                    {item.variantName ? ` · ${item.variantName}` : ''}
-                  </Text>
-                  <Text style={styles.receiptItemQty}>{item.quantity} ×</Text>
+                  <View style={styles.receiptItemMain}>
+                    <Text style={styles.receiptItemName}>
+                      {item.productName}
+                      {item.variantName ? ` · ${item.variantName}` : ''}
+                    </Text>
+                    <Text style={styles.receiptItemMeta}>
+                      {item.quantity} × {formatRupiah(item.unitPrice)}
+                    </Text>
+                    {itemAddOnLines(item).map((line, addOnIdx) => (
+                      <Text key={addOnIdx} style={styles.receiptAddOn}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
                   <Text style={styles.receiptItemPrice}>
-                    {formatRupiah(item.subtotal ?? Number(item.unitPrice || 0) * item.quantity)}
+                    {formatRupiah(itemTotal(item))}
                   </Text>
                 </View>
               ))}
@@ -249,6 +283,17 @@ export default function CrewReceiptPreviewScreen() {
                 <Text style={styles.receiptTotalValue}>{formatRupiah(subtotal)}</Text>
               </View>
               <View style={styles.receiptDivider} />
+              {paymentLines.map((line, idx) => {
+                const [label, ...rest] = line.split(': ');
+                return (
+                  <View key={idx} style={styles.receiptTotalRow}>
+                    <Text style={styles.receiptTotalLabel}>{label}</Text>
+                    <Text style={styles.receiptTotalValue}>
+                      {rest.join(': ') || '—'}
+                    </Text>
+                  </View>
+                );
+              })}
               <View style={styles.receiptTotalRow}>
                 <Text style={[styles.receiptTotalLabel, styles.receiptTotalLabelBold]}>Total</Text>
                 <Text style={[styles.receiptTotalValue, styles.receiptTotalValueBold]}>
@@ -258,7 +303,7 @@ export default function CrewReceiptPreviewScreen() {
 
               <View style={styles.receiptBottom}>
                 <Text style={styles.receiptNote}>
-                  Pembayaran: {order.paymentMethod} · {order.paymentStatus}
+                  Status pembayaran: {receipt?.paymentStatus || '—'}
                 </Text>
                 <Text style={styles.receiptSignature}>Terima kasih sudah berbelanja!</Text>
               </View>
@@ -340,13 +385,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.light.surfaceSecondary,
     borderRadius: radii.md,
   },
+  receiptItemMain: {
+    flex: 1,
+    gap: 2,
+  },
   receiptItemName: {
     ...typography.fontFamily.medium,
     fontSize: 11,
     color: colors.light.textPrimary,
-    flex: 1,
   },
-  receiptItemQty: {
+  receiptItemMeta: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  receiptAddOn: {
     ...typography.fontFamily.regular,
     fontSize: 10,
     color: colors.light.textSecondary,

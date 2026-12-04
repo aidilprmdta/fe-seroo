@@ -61,6 +61,7 @@ export const NAV = {
   ownerMitra: {
     phone: [
       { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/owner/dashboard' },
+      { key: 'menu', label: 'Menu', icon: 'grid-outline', route: '/admin/catalog' },
       { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
       { key: 'stok', label: 'Stok', icon: 'grid-outline', route: '/inventory' },
       { key: 'closing', label: 'Closing', icon: 'checkmark-circle-outline', route: '/closings' },
@@ -68,6 +69,7 @@ export const NAV = {
     ],
     tablet: [
       { key: 'ringkasan', label: 'Ringkasan', icon: 'home-outline', route: '/owner/dashboard' },
+      { key: 'menu', label: 'Menu & harga', icon: 'grid-outline', route: '/admin/catalog' },
       { key: 'outlet', label: 'Outlet saya', icon: 'location-outline', route: '/owner/outlet-members' },
       { key: 'laporan', label: 'Laporan keuangan', icon: 'list-outline', route: '/reports' },
       { key: 'stok', label: 'Persediaan', icon: 'grid-outline', route: '/inventory' },

@@ -3,6 +3,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
+import { navRoleForRole } from '../src/auth/routePolicy';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
 import { normalizeCashFlow, defaultCashFlowRange } from '../src/reports/cashFlow';
@@ -30,8 +31,7 @@ export default function CashFlowScreen() {
   const outletId = selection?.activeOutletId;
   const activeRole =
     user?.memberships?.find((m) => m.outletId === outletId)?.role || selection?.activeRole;
-  const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
-  const navRole = isOwner ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const roleLabel = activeRole || 'Manager';
 
   const [startDate, setStartDate] = useState(initialRange.startDate);

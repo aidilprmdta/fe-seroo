@@ -6,6 +6,7 @@ import {
   getOutletLabel,
   getSelectedMembership,
   isAllowedRoute,
+  navRoleForRole,
   resolveLandingRoute,
   ROUTES,
 } from "../src/auth/routePolicy.js";
@@ -174,6 +175,16 @@ test("multiple memberships require an explicit authorized outlet selection", () 
     ROUTES.selectOutlet,
   );
   assert.equal(getSelectedMembership(memberships, "outside"), null);
+});
+
+test("sidebar nav ikut role aktif: Crew tidak lagi melihat menu Manager", () => {
+  assert.equal(navRoleForRole("CREW"), "crew");
+  assert.equal(navRoleForRole("MANAGER"), "manager");
+  assert.equal(navRoleForRole("OWNER_MITRA"), "ownerMitra");
+  assert.equal(navRoleForRole("OWNER"), "ownerMitra");
+  assert.equal(navRoleForRole("ADMIN_PUSAT"), "ownerPusat");
+  // Role kosong fallback ke Manager, bukan ke sidebar Owner.
+  assert.equal(navRoleForRole(undefined), "manager");
 });
 
 test("label outlet memakai nama, bukan id internal", () => {

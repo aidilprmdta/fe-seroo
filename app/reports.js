@@ -4,6 +4,7 @@ import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, 
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
+import { getOutletLabel, navRoleForRole } from '../src/auth/routePolicy';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
 import { createReportPdf, createReportXlsx } from '../src/lib/reportFiles';
@@ -29,8 +30,9 @@ export default function ReportsScreen() {
   const router = useRouter();
   const { selection, user, apiRequest } = useAuth();
   const activeRole = user?.memberships?.find((m) => m.outletId === selection.activeOutletId)?.role;
-  const navRole = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER' ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const outletId = selection.activeOutletId;
+  const outletLabel = getOutletLabel(user, outletId);
   const today = new Date();
   const yyyy = today.getFullYear();
   const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -72,8 +74,8 @@ export default function ReportsScreen() {
     setError(null);
     try {
       const bytes = kind === 'pdf'
-        ? createReportPdf(report, periodLabel)
-        : createReportXlsx(report, periodLabel);
+        ? createReportPdf(report, periodLabel, outletLabel)
+        : createReportXlsx(report, periodLabel, outletLabel);
       const extension = kind === 'pdf' ? 'pdf' : 'xlsx';
 
       const filename = `laporan-seroo-${periodLabel}.${extension}`;
@@ -108,7 +110,7 @@ export default function ReportsScreen() {
     } finally {
       setGenerating(false);
     }
-  }, [report, periodLabel, mode, router]);
+  }, [report, periodLabel, mode, router, outletLabel]);
 
   useEffect(() => {
     loadReport();

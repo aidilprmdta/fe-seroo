@@ -5,6 +5,7 @@ import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
+import { navRoleForRole } from '../src/auth/routePolicy';
 import { createInventoryApi } from '../src/api/inventory';
 import { createApiRequestWrapper } from '../src/api/api';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
@@ -33,7 +34,7 @@ export default function InventoryScreen() {
   const outletId = selection.activeOutletId;
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection.activeRole;
   const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
-  const navRole = isOwner ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const canMutateStock = activeRole === 'MANAGER';
   const roleLabel = activeRole || 'MANAGER';
   const router = useRouter();

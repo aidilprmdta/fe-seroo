@@ -5,6 +5,7 @@ import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAuth } from '../src/auth/AuthContext';
+import { navRoleForRole } from '../src/auth/routePolicy';
 import { createClosingsApi } from '../src/api/closings';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
@@ -82,7 +83,7 @@ export default function ClosingsScreen() {
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection.activeRole;
   const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
   const canPerformClosing = activeRole === 'MANAGER';
-  const navRole = isOwner ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const roleLabel = activeRole || 'MANAGER';
   const outletLabel =
     user?.memberships?.find((membership) => membership.outletId === outletId)
@@ -257,8 +258,8 @@ export default function ClosingsScreen() {
           : await reportsApi.getDailyReport(outletId, query.periodKey);
         const report = response?.data || response;
         const bytes = kind === 'pdf'
-          ? createReportPdf(report, query.periodKey)
-          : createReportXlsx(report, query.periodKey);
+          ? createReportPdf(report, query.periodKey, outletLabel)
+          : createReportXlsx(report, query.periodKey, outletLabel);
         const extension = kind === 'pdf' ? 'pdf' : 'xlsx';
         const filename = `${query.filenameBase}.${extension}`;
         const result = await downloadExportFile(
@@ -284,7 +285,7 @@ export default function ClosingsScreen() {
         setExporting(null);
       }
     },
-    [exportTarget, closings, outletId, apiRequest],
+    [exportTarget, closings, outletId, apiRequest, outletLabel],
   );
 
   const loadPreview = useCallback(async () => {

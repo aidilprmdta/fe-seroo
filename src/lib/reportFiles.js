@@ -29,7 +29,7 @@ function money(value) {
   return Number.isFinite(number) ? number.toLocaleString('id-ID') : '0';
 }
 
-export function buildReportLines(report, periodLabel) {
+export function buildReportLines(report, periodLabel, outletLabel) {
   const summary = report?.summary || {};
   const payment = report?.paymentSummary || {};
   const products = Array.isArray(report?.productSales) ? report.productSales : [];
@@ -40,7 +40,7 @@ export function buildReportLines(report, periodLabel) {
   const lines = [
     'LAPORAN PENJUALAN & KEUANGAN',
     'TEH TARIK SEROO',
-    `Outlet: ${report?.outletId || '-'}`,
+    `Outlet: ${outletLabel || '-'}`,
     `Periode: ${periodLabel}`,
     `Tipe: ${report?.period?.type || '-'}`,
     `Zona waktu: ${report?.period?.timezone || '-'}`,
@@ -84,8 +84,8 @@ export function buildReportLines(report, periodLabel) {
   return lines;
 }
 
-export function createReportPdf(report, periodLabel) {
-  const lines = buildReportLines(report, periodLabel);
+export function createReportPdf(report, periodLabel, outletLabel) {
+  const lines = buildReportLines(report, periodLabel, outletLabel);
   const pageSize = 56;
   const pages = [];
   for (let index = 0; index < lines.length; index += pageSize) {
@@ -287,7 +287,7 @@ function number(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function createReportXlsx(report, periodLabel) {
+export function createReportXlsx(report, periodLabel, outletLabel) {
   const summary = report?.summary || {};
   const payment = report?.paymentSummary || {};
   const products = Array.isArray(report?.productSales) ? report.productSales : [];
@@ -298,7 +298,7 @@ export function createReportXlsx(report, periodLabel) {
   const sheets = [
     [
       ['LAPORAN SEROO'],
-      ['Outlet', report?.outletId || '-'],
+      ['Outlet', outletLabel || '-'],
       ['Periode', periodLabel],
       ['Tipe', report?.period?.type || '-'],
       ['Zona waktu', report?.period?.timezone || '-'],

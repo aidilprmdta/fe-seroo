@@ -3,6 +3,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
+import { navRoleForRole } from '../src/auth/routePolicy';
 import { createExpensesApi } from '../src/api/expenses';
 import { createApiRequestWrapper } from '../src/api/api';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
@@ -127,7 +128,7 @@ export default function ExpensesScreen() {
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection.activeRole;
   const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
   const canManageExpenses = activeRole === 'MANAGER';
-  const navRole = isOwner ? 'ownerMitra' : 'manager';
+  const navRole = navRoleForRole(activeRole);
   const roleLabel = activeRole || 'MANAGER';
   const outletLabel =
     user?.memberships?.find((membership) => membership.outletId === outletId)
