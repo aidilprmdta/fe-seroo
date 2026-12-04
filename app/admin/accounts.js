@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   modalScroll: {
-    flex: 1,
+    flexGrow: 0,
   },
   modalCardWide: {
     maxWidth: 720,

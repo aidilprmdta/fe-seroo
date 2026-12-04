@@ -458,10 +458,10 @@ Aturan Utama:
 ### Manajemen Katalog & Harga Brand — Admin Pusat (Implemented)
 
 Base paths:
-- `GET /api/v1/admin/catalog/products`: Daftar seluruh produk, varian, dan add-on.
-- `POST /api/v1/admin/catalog/products`: Tambah produk baru beserta varian ukuran dan harga awal. Backend juga membuat baris `OutletProductAvailability` (tersedia) untuk setiap outlet aktif, karena POS Crew hanya menampilkan produk yang punya baris ketersediaan di outlet tersebut.
-- `PATCH /api/v1/admin/catalog/products/:id`: Ubah data produk (nama, deskripsi, kategori, status aktif).
-- `PATCH /api/v1/admin/catalog/variants/:id`: Ubah harga resmi varian produk untuk seluruh outlet.
+- `GET /api/v1/admin/catalog/products?outletId=...`: Daftar produk, varian, dan add-on. Admin Pusat melihat semua produk. Owner Mitra wajib mengirim `outletId` (outlet miliknya) dan hanya menerima produk pusat (`outletId` null) + produk outlet itu.
+- `POST /api/v1/admin/catalog/products`: Tambah produk baru beserta varian ukuran dan harga awal. Owner Mitra wajib mengirim `outletId` outlet miliknya sehingga produk tersimpan sebagai menu khusus outlet tersebut; Admin Pusat membuat produk global (`outletId` null). Backend juga membuat baris `OutletProductAvailability` (tersedia) untuk outlet terkait (produk global: semua outlet aktif), karena POS Crew hanya menampilkan produk yang punya baris ketersediaan di outlet tersebut.
+- `PATCH /api/v1/admin/catalog/products/:id`: Ubah data produk (nama, deskripsi, kategori, gambar, status aktif). Owner Mitra wajib mengirim `outletId` dan hanya boleh mengubah produk outletnya sendiri.
+- `PATCH /api/v1/admin/catalog/variants/:id`: Ubah harga resmi varian. Owner Mitra wajib mengirim `outletId` dan hanya boleh mengubah varian produk outletnya sendiri.
 - `POST /api/v1/admin/catalog/add-ons`: Tambah topping / add-on baru.
 - `PATCH /api/v1/admin/catalog/add-ons/:id`: Ubah harga topping / add-on.
 

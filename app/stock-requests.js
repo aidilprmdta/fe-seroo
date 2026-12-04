@@ -1,6 +1,6 @@
 // StockRequestsScreen — permintaan stok crew + persetujuan manager
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
@@ -48,6 +48,7 @@ export default function StockRequestsScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ inventoryItemId: '', quantity: '', note: '' });
   const [decision, setDecision] = useState(null);
+  const [success, setSuccess] = useState(null);
 
   const getApi = useCallback(() => {
     const request = createApiRequestWrapper(apiRequest);
@@ -95,6 +96,7 @@ export default function StockRequestsScreen() {
     const firstId = stocks[0]?.inventoryItemId ?? stocks[0]?.id ?? '';
     setForm({ inventoryItemId: firstId, quantity: '', note: '' });
     setError(null);
+    setSuccess(null);
     setModal('create');
   }, [stocks]);
 
@@ -116,7 +118,7 @@ export default function StockRequestsScreen() {
         ],
         note: form.note.trim() || undefined,
       });
-      Alert.alert('Berhasil', 'Permintaan stok berhasil dibuat.');
+      setSuccess('Permintaan stok berhasil dibuat.');
       setModal(null);
       loadRequests();
     } catch (err) {
@@ -129,6 +131,7 @@ export default function StockRequestsScreen() {
   const openDecision = useCallback((request, status) => {
     setDecision({ requestId: request.id, status });
     setError(null);
+    setSuccess(null);
     setModal('decision');
   }, []);
 
@@ -139,8 +142,7 @@ export default function StockRequestsScreen() {
       await getApi().stockApi.processRequest(outletId, decision.requestId, {
         status: decision.status,
       });
-      Alert.alert(
-        'Berhasil',
+      setSuccess(
         decision.status === 'APPROVED'
           ? 'Permintaan disetujui.'
           : 'Permintaan ditolak.',
@@ -166,6 +168,7 @@ export default function StockRequestsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadRequests} />}
     >
         {error && !modal && <Notice message={error} type="error" />}
+        {!error && success && !modal && <Notice message={success} type="success" />}
 
         {role === 'CREW' && (
           <BaseButton label="Buat Permintaan Stok" onPress={openCreate} fullWidth size="lg" />
@@ -270,7 +273,7 @@ export default function StockRequestsScreen() {
           {error && <Notice message={error} type="error" />}
           <Text style={styles.modalText}>
             {decision?.status === 'APPROVED'
-              ? 'Stok akan dikurangi dari gudang pusat sesuai jumlah permintaan.'
+              ? 'Keputusan dicatat di audit log. Stok baru berubah setelah stok masuk dicatat Manager.'
               : 'Permintaan akan ditutup tanpa perubahan stok.'}
           </Text>
         </View>
