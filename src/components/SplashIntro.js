@@ -48,10 +48,10 @@ export default function SplashIntro({ onFinish }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, overflow: 'hidden', backgroundColor: colors.light.maroon, alignItems: 'center' },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, overflow: 'hidden', backgroundColor: colors.light.maroon, alignItems: 'center', justifyContent: 'center' },
   topField: { position: 'absolute', width: 310, height: 310, right: -175, top: -165 },
   bottomField: { position: 'absolute', width: 300, height: 300, left: -175, bottom: -121 },
-  wordmarkWrap: { position: 'absolute', top: '41.47%', width: '51.28%', aspectRatio: 200 / 68 },
+  wordmarkWrap: { width: '62%', maxWidth: 360, minWidth: 220, aspectRatio: 550 / 189 },
   wordmark: { width: '100%', height: '100%' },
-  footer: { position: 'absolute', bottom: '8.77%', width: '87.18%', textAlign: 'center', ...typography.fontFamily.medium, fontSize: 9, letterSpacing: 1.5, color: colors.light.goldLight, opacity: 0.82 },
+  footer: { position: 'absolute', bottom: '8.77%', width: '87.18%', textAlign: 'center', fontFamily: typography.fontFamily.medium, fontSize: 11, letterSpacing: 1.8, color: colors.light.goldLight, opacity: 0.85 },
 });
