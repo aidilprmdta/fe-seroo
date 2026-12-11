@@ -59,7 +59,6 @@ test("filter modul, pengguna, status, dan halaman diteruskan", () => {
   );
 });
 
-test("label aksi, modul, waktu, dan ringkasan metadata", () => {
 test("filter modul hanya berisi resourceType yang ditulis backend", () => {
   const values = AUDIT_MODULES.map((item) => item.value);
   for (const expected of [
@@ -97,6 +96,7 @@ test("aksi stok dan laporan kehilangan punya label Indonesia", () => {
   assert.equal(describeAction("LOSS_REPORT_REJECTED"), "Laporan kehilangan ditolak");
 });
 
+test("label aksi, modul, waktu, dan ringkasan metadata", () => {
   assert.equal(describeAction("ORDER_CREATED"), "Transaksi baru dicatat");
   assert.equal(describeAction("UNKNOWN_ACTION"), "unknown action");
   assert.equal(moduleLabel("Expense"), "Pengeluaran");
