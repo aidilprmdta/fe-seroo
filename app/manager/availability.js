@@ -23,14 +23,12 @@ import { useResponsive } from '../../src/theme/responsive';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 import { createCatalogApi } from '../../src/api/catalog';
 import { createApiRequestWrapper } from '../../src/api/api';
-import Badge from '../../src/components/Badge';
-import Card from '../../src/components/Card';
 import Notice from '../../src/components/Notice';
 import EmptyState from '../../src/components/EmptyState';
 import AppShell from '../../src/components/AppShell';
 
 export default function ManagerAvailabilityScreen() {
-  const { user, selection, apiRequest } = useAuth();
+  const { selection, apiRequest } = useAuth();
   const { isTablet } = useResponsive();
   const outletId = selection?.activeOutletId;
 
@@ -62,7 +60,13 @@ export default function ManagerAvailabilityScreen() {
   }, [outletId, catalogApi]);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   const handleToggle = useCallback(
@@ -105,11 +109,6 @@ export default function ManagerAvailabilityScreen() {
       return 'Belum diatur';
     }
     return product.isAvailable ? 'Tersedia' : 'Tidak Tersedia';
-  };
-
-  const getStatusVariant = (product) => {
-    if (!product.hasAvailabilityRecord) return 'warning';
-    return product.isAvailable ? 'success' : 'danger';
   };
 
   return (
@@ -160,26 +159,44 @@ export default function ManagerAvailabilityScreen() {
           />
         ) : (
           <>
-            <Text style={styles.sectionTitle}>Daftar Menu</Text>
+            {!isTablet && (
+              <Text style={styles.listHeading}>
+                {products.length} menu dari master Owner
+              </Text>
+            )}
             {isTablet ? (
-              <View style={styles.tabletList}>
+              <View style={styles.table}>
+                <View style={styles.tableTitleRow}>
+                  <Text style={styles.tableTitle}>
+                    {products.length} menu dari master pusat
+                  </Text>
+                  <View style={styles.scopePill}>
+                    <Text style={styles.scopePillText}>KHUSUS OUTLET INI</Text>
+                  </View>
+                </View>
+                <View style={styles.headRow}>
+                  <Text style={[styles.headCell, styles.colProduct]}>Produk</Text>
+                  <Text style={[styles.headCell, styles.colSize]}>Ukuran</Text>
+                  <Text style={[styles.headCell, styles.colPrice]}>Harga pusat</Text>
+                  <Text style={[styles.headCell, styles.colStatus]}>Ketersediaan</Text>
+                  <Text style={[styles.headCell, styles.colAction]}>Aksi</Text>
+                </View>
                 {products.map((product) => (
-                  <View key={product.id} style={styles.tabletRow}>
-                    <View style={styles.tabletLeft}>
-                      <Text style={styles.tabletName}>{product.name}</Text>
-                      <Text style={styles.tabletMeta}>
-                        {product.category}
-                        {product.variants.length ? ` · ${product.variants.length} varian` : ''}
-                      </Text>
-                    </View>
-                    <View style={styles.tabletRight}>
-                      <Badge
-                        variant={getStatusVariant(product)}
-                        label={getStatusLabel(product)}
-                      />
-                    </View>
+                  <View key={product.id} style={styles.tableRow}>
+                    <Text style={[styles.cellProduct, styles.colProduct]} numberOfLines={1}>
+                      {product.name}
+                    </Text>
+                    <Text style={[styles.cell, styles.colSize]} numberOfLines={1}>
+                      {product.variants.map((variant) => variant.name).join(" · ") || "—"}
+                    </Text>
+                    <Text style={[styles.cell, styles.colPrice]} numberOfLines={1}>
+                      Mengikuti master
+                    </Text>
+                    <Text style={[styles.cellStatus, styles.colStatus]} numberOfLines={1}>
+                      {getStatusLabel(product).toUpperCase()}
+                    </Text>
                     <TouchableOpacity
-                      style={[styles.tabletToggle, product.isAvailable && styles.tabletToggleOn]}
+                      style={styles.colAction}
                       onPress={() => handleToggle(product.id, !product.isAvailable)}
                       disabled={busy.has(product.id)}
                       accessibilityRole="button"
@@ -189,44 +206,56 @@ export default function ManagerAvailabilityScreen() {
                           : `Aktifkan menu ${product.name} di outlet ini`
                       }
                     >
-                      <Text style={[styles.tabletDot, product.isAvailable && styles.tabletDotOn]}>●</Text>
+                      <Text style={styles.cellAction}>
+                        {busy.has(product.id) ? "…" : "UBAH"}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 ))}
+                <Text style={styles.tableNote}>
+                  Produk tanpa record ketersediaan dianggap tidak tersedia di kasir.
+                  Menekan UBAH membuat atau membalik record ketersediaan outlet ini.
+                </Text>
               </View>
             ) : (
-              products.map((product) => (
-                <Card key={product.id} style={styles.productCard}>
-                  <View style={styles.productRow}>
-                    <View style={styles.productInfo}>
-                      <Text style={styles.productName}>{product.name}</Text>
-                      <Text style={styles.productMeta}>
-                        {product.category}
-                        {product.variants.length ? ` · ${product.variants.length} varian` : ''}
+              <>
+                <Text style={styles.listHelper}>
+                  Status ketersediaan hanya berlaku untuk outlet ini.
+                </Text>
+                <View style={styles.hpList}>
+                  {products.map((product) => (
+                    <TouchableOpacity
+                      key={product.id}
+                      style={styles.hpRow}
+                      onPress={() => handleToggle(product.id, !product.isAvailable)}
+                      disabled={busy.has(product.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        product.isAvailable
+                          ? `Matikan menu ${product.name} di outlet ini`
+                          : `Aktifkan menu ${product.name} di outlet ini`
+                      }
+                    >
+                      <Text style={styles.hpName} numberOfLines={1}>
+                        {product.name}
                       </Text>
-                    </View>
-                    <View style={styles.productActions}>
-                      <Badge
-                        variant={getStatusVariant(product)}
-                        label={getStatusLabel(product)}
-                      />
-                      <TouchableOpacity
-                        style={[styles.toggle, product.isAvailable && styles.toggleOn]}
-                        onPress={() => handleToggle(product.id, !product.isAvailable)}
-                        disabled={busy.has(product.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          product.isAvailable
-                            ? `Matikan menu ${product.name} di outlet ini`
-                            : `Aktifkan menu ${product.name} di outlet ini`
-                        }
-                      >
-                        <Text style={[styles.dot, product.isAvailable && styles.dotOn]}>●</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </Card>
-              ))
+                      <Text style={styles.hpStatus} numberOfLines={1}>
+                        {getStatusLabel(product).toUpperCase()}
+                      </Text>
+                      <Text style={styles.hpAction}>
+                        {busy.has(product.id)
+                          ? '…'
+                          : product.hasAvailabilityRecord
+                            ? 'UBAH'
+                            : 'ATUR'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={styles.listNote}>
+                  Manager mengatur ketersediaan menu per outlet. Harga tetap dari Owner.
+                </Text>
+              </>
             )}
           </>
         )}
@@ -266,14 +295,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.light.primary,
   },
-  sectionTitle: {
-    ...typography.fontFamily.medium,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.light.textPrimary,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
   loading: {
     flex: 1,
     justifyContent: 'center',
@@ -287,6 +308,98 @@ const styles = StyleSheet.create({
   },
   emptyIcon: {
     fontSize: 40,
+  },
+  // Figma "02 · Manager · Ketersediaan menu": tabel 5 kolom, baris 34px di HP.
+  table: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+    padding: 15,
+  },
+  tableTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  tableTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 16,
+    color: colors.light.textPrimary,
+  },
+  scopePill: {
+    height: 25,
+    paddingHorizontal: 12,
+    borderRadius: 13,
+    backgroundColor: colors.light.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scopePillText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.maroon,
+  },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 7,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  headCell: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 28,
+    paddingHorizontal: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.light.border,
+  },
+  cell: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+  },
+  cellProduct: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.maroon,
+  },
+  cellStatus: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.maroon,
+  },
+  cellAction: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.primary,
+  },
+  // Proporsi kolom mengikuti Figma: 250 / 130 / 140 / 155 / 90 dari 930px.
+  colProduct: { flex: 25 },
+  colSize: { flex: 13 },
+  colPrice: { flex: 14 },
+  colStatus: { flex: 15.5 },
+  colAction: { flex: 9, alignItems: 'flex-start' },
+  tableNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    lineHeight: 14,
+    color: colors.light.textSecondary,
+    marginTop: 10,
   },
   tabletList: {
     gap: spacing.md,
@@ -341,50 +454,48 @@ const styles = StyleSheet.create({
   productCard: {
     marginBottom: spacing.md,
   },
-  productRow: {
+  // Figma "02 · Manager · Ketersediaan menu" HP (26:378): daftar baris 34px.
+  hpList: {
+    gap: 2,
+  },
+  hpRow: {
+    height: 34,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-  },
-  productInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  productName: {
-    ...typography.fontFamily.medium,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.light.textPrimary,
-  },
-  productMeta: {
-    ...typography.fontFamily.regular,
-    fontSize: 11,
-    color: colors.light.textTertiary,
-  },
-  productActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  toggle: {
-    width: 44,
-    height: 26,
-    borderRadius: radii.full,
-    borderWidth: 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
     borderColor: colors.light.border,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: colors.light.surface,
+    paddingHorizontal: 12,
   },
-  toggleOn: {
-    backgroundColor: colors.light.success,
-    borderColor: colors.light.success,
+  hpName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 11,
+    color: colors.light.textPrimary,
+    flex: 1,
   },
-  dot: {
-    color: colors.light.textTertiary,
-    fontSize: 12,
-    fontWeight: '600',
+  hpStatus: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+    width: 88,
+    textAlign: 'center',
   },
-  dotOn: {
-    color: colors.light.onPrimary,
+  hpAction: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.primary,
+    width: 48,
+    textAlign: 'center',
+  },
+  listNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    lineHeight: 14,
+    color: colors.light.textSecondary,
+    marginTop: 2,
   },
 });

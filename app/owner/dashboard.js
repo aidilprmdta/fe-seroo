@@ -1,6 +1,6 @@
 // OwnerDashboardScreen — owner mitra dashboard (read-only)
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -27,6 +27,8 @@ export default function OwnerDashboardScreen() {
   const router = useRouter();
   const outletId = selection.activeOutletId;
   const outletName = getOutletLabel(user, outletId);
+  // Jumlah outlet yang benar-benar terhubung dengan akun ini (badge "1 OUTLET").
+  const accessibleOutletCount = (user?.memberships ?? []).filter((m) => m?.outletId).length || 1;
   const [data, setData] = useState({
     summary: null,
     sales: null,
@@ -35,8 +37,6 @@ export default function OwnerDashboardScreen() {
     waste: null,
     closingStatus: null,
   });
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [monthKey, setMonthKey] = useState(jakartaMonthKey());
   const [monthlyReport, setMonthlyReport] = useState(null);
@@ -51,9 +51,6 @@ export default function OwnerDashboardScreen() {
       setData(response || {});
     } catch (err) {
       setError(err?.message || 'Dashboard gagal dimuat.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
     }
   }, [apiRequest, outletId]);
 
@@ -80,11 +77,23 @@ export default function OwnerDashboardScreen() {
   }, [apiRequest, outletId, monthKey]);
 
   useEffect(() => {
-    loadDashboard();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadDashboard();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadDashboard]);
 
   useEffect(() => {
-    loadMonthlyReport();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadMonthlyReport();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadMonthlyReport]);
 
   const comparison = buildMonthlyComparison(monthlyReport).map((item, index) => ({
@@ -101,8 +110,8 @@ export default function OwnerDashboardScreen() {
     <AppShell
       navRole="ownerMitra"
       active="ringkasan"
-      title="Dashboard Owner Mitra"
-      subtitle={`Outlet: ${outletName}`}
+      title="Kinerja outlet"
+      subtitle="Pantau outlet yang terhubung dengan akun Owner Mitra ini."
       roleLabel="OWNER MITRA"
       outletLabel={outletName}
       scopeLabel={outletName}
@@ -110,42 +119,45 @@ export default function OwnerDashboardScreen() {
       <View style={styles.container}>
         {error && <Notice message={error} type="error" />}
 
+        {/* Figma 26:741: cakupan outlet yang boleh diakses akun ini. */}
+        <View style={styles.scopeCard}>
+          <Text style={styles.scopeLabel}>Outlet yang dapat diakses</Text>
+          <View style={styles.scopeRow}>
+            <Text style={styles.scopeValue} numberOfLines={1}>{outletName}</Text>
+            <View style={styles.scopeBadge}>
+              <Text style={styles.scopeBadgeText}>
+                {`${accessibleOutletCount} OUTLET`}
+              </Text>
+            </View>
+          </View>
+        </View>
+
         {/* Key metrics */}
         <View style={styles.metrics}>
           <Card style={metricCardStyle}>
-            <View style={styles.metricHeader}>
-              <Icon name="cash-outline" size={20} />
-              <Text style={styles.metricLabel}>Omzet Kas</Text>
-            </View>
+            <Text style={styles.metricLabel}>Penjualan tercatat</Text>
             <Text style={styles.metricValue}>
-              Rp {formatRupiah(data.sales?.cash?.total ?? data.summary?.cashSales ?? 0)}
+              Rp {formatRupiah(data.sales?.totalIncome ?? data.sales?.daily ?? 0)}
             </Text>
           </Card>
           <Card style={metricCardStyle}>
-            <View style={styles.metricHeader}>
-              <Icon name="phone-portrait-outline" size={20} />
-              <Text style={styles.metricLabel}>Omzet QRIS</Text>
-            </View>
+            <Text style={styles.metricLabel}>Pengeluaran tercatat</Text>
             <Text style={styles.metricValue}>
-              Rp {formatRupiah(data.sales?.qris?.total ?? data.summary?.qrisSales ?? 0)}
+              Rp {formatRupiah(data.expenses?.totalExpense ?? (typeof data.expenses === 'number' ? data.expenses : 0))}
             </Text>
           </Card>
           <Card style={metricCardStyle}>
-            <View style={styles.metricHeader}>
-              <Icon name="cube-outline" size={20} />
-              <Text style={styles.metricLabel}>Stok</Text>
-            </View>
+            <Text style={styles.metricLabel}>Stok bahan</Text>
             <Text style={styles.metricValue}>
-              {data.stock?.totalItems ?? data.summary?.stock ?? 0} item
+              {data.stock?.totalItems ?? (typeof data.stock === 'number' ? data.stock : 0)} item
             </Text>
           </Card>
           <Card style={metricCardStyle}>
-            <View style={styles.metricHeader}>
-              <Icon name="bar-chart-outline" size={20} />
-              <Text style={styles.metricLabel}>Pengeluaran</Text>
-            </View>
-            <Text style={styles.metricValue}>
-              Rp {formatRupiah(data.expenses?.totalExpense ?? data.summary?.expenses ?? 0)}
+            <Text style={styles.metricLabel}>Status closing</Text>
+            <Text style={[styles.metricValue, styles.metricValueAccent]}>
+              {data.closingStatus?.daily?.status === 'CLOSED' || data.closingStatus === 'CLOSED'
+                ? 'Selesai'
+                : 'Belum selesai'}
             </Text>
           </Card>
         </View>
@@ -266,6 +278,21 @@ export default function OwnerDashboardScreen() {
             onPress={() => router.push(ROUTES.closings)}
           />
         </Card>
+
+        {/* Figma 26:768 / 182:88: batas akses baca saja + pintu ke riwayat aktivitas. */}
+        <View style={styles.readonlyNote}>
+          <Text style={styles.readonlyNoteText}>
+            Akses baca saja. Data yang ditampilkan hanya mencakup outlet milik atau yang terhubung
+            dengan akun ini.
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => router.push(ROUTES.managerAudit)}
+          accessibilityRole="button"
+          accessibilityLabel="Buka riwayat aktivitas outlet"
+        >
+          <Text style={styles.auditLink}>Riwayat aktivitas →</Text>
+        </TouchableOpacity>
       </View>
     </AppShell>
   );
@@ -308,17 +335,80 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   metricLabel: {
-    fontFamily: typography.fontFamily.regular,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 10,
     color: colors.light.textSecondary,
   },
   metricValue: {
-    fontFamily: typography.fontFamily.regular,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.lg,
+    fontFamily: typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 17,
     color: colors.light.textPrimary,
     marginTop: spacing.xs,
+  },
+  metricValueAccent: {
+    color: colors.light.primary,
+  },
+  // Figma 26:741: kartu cakupan outlet 76px, radius 12.
+  scopeCard: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  scopeLabel: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 11,
+    color: colors.light.textSecondary,
+  },
+  scopeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  scopeValue: {
+    fontFamily: typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 14,
+    color: colors.light.textPrimary,
+    flexShrink: 1,
+  },
+  scopeBadge: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: 13,
+    height: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  scopeBadgeText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.primary,
+  },
+  // Figma 26:768: catatan baca saja 44px, radius 9, latar muted.
+  readonlyNote: {
+    borderRadius: 9,
+    padding: spacing.md,
+    backgroundColor: colors.light.surfaceMuted,
+    marginTop: spacing.lg,
+  },
+  readonlyNoteText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 10,
+    lineHeight: 15,
+    color: colors.light.textPrimary,
+  },
+  auditLink: {
+    fontFamily: typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.primary,
+    marginTop: spacing.sm,
   },
   sectionTitle: {
     fontFamily: typography.fontFamily.regular,

@@ -31,7 +31,7 @@ File ini mencegah developer/AI mengubah pertanyaan yang belum dijawab menjadi fa
 | Offline QRIS | Catatan offline berstatus `PENDING_RECONCILIATION`, bukan pembayaran terverifikasi | Diputuskan 13 November 2026 |
 | Split Payment | Pembayaran kombinasi Cash dan QRIS dalam 1 transaksi; nominal divalidasi pas; status tersimpan per metode di OrderPayment | Diputuskan 14 November 2026 |
 | Verifikasi QRIS | Crew memeriksa aplikasi merchant, menandai verifikasi via POS. Waktu dan user verifikator disimpan. QRIS tidak otomatis lunas saat nominal diinput. Tanpa payment gateway untuk MVP | Dikonfirmasi hasil wawancara 14 November 2026 |
-| Recipe & Auto Stock Deduction | Resep menu terpusat dikelola Admin Pusat (Brand Owner) per produk, ukuran, bahan, takaran, dan unit. Transaksi POS valid otomatis memotong stok outlet via ledger StockMovement OUT | Dikonfirmasi hasil wawancara 14 November 2026 |
+| Recipe & Auto Stock Deduction | Resep menu terpusat dikelola Admin Pusat (Brand Owner) per produk, ukuran, bahan, takaran, dan unit. Transaksi POS valid otomatis memotong stok outlet via ledger StockMovement OUT | Dikonfirmasi 14 November 2026. Implementasi 9 Desember 2026: transaksi POS memotong stok per resep dan stok kurang ditolak `409 INSUFFICIENT_STOCK` (lihat baris Keputusan Pra-UAT 05 sementara) |
 | Cash Opening & Reconciliation | Modal kas awal (cash opening) diinput Manager per hari/shift; sistem menghitung kas masuk tunai dari POS dan kas keluar dari pengeluaran; saat closing harian Manager menginput kas fisik nyata; selisih kas dihitung otomatis dan mewajibkan alasan ketika terdapat selisih | Dikonfirmasi hasil wawancara 14 November 2026 |
 | Pembatalan Pesanan (Cancellation) | Transaksi tidak dihapus; status menjadi CANCELLED; alasan wajib diisi (min 5 karakter); jejak audit disimpan di OrderStatusHistory; status pembayaran menjadi REFUNDED; jika minuman sudah dibuat dicatat WasteRecord; jika belum dibuat stok resep dikembalikan via StockMovement IN; periode closing mengunci pembatalan | Dikonfirmasi hasil wawancara 14 November 2026 |
 | Harga produk | Harga terpusat/sentral diatur oleh Admin Pusat (Brand Owner) dan berlaku untuk seluruh outlet mitra | Dikonfirmasi hasil wawancara 14 November 2026 |
@@ -40,6 +40,12 @@ File ini mencegah developer/AI mengubah pertanyaan yang belum dijawab menjadi fa
 | Integrasi Majo | Tidak termasuk MVP | Batas scope |
 | QRIS gateway | Tidak termasuk MVP | Batas scope |
 | Delivery platform | Tidak termasuk MVP | Batas scope |
+| Keputusan Pra-UAT 03 (sementara) | Verifikasi QRIS wajib nomor referensi (RRN) 6-24 digit; backend menolak tanpa RRN dan menyimpannya di `OrderPayment.referenceNumber` | Diputuskan sementara 9 Desember 2026 (opsi teknis B); menunggu paraf Owner |
+| Keputusan Pra-UAT 05 (sementara) | Transaksi POS memotong stok per resep varian; stok kurang menolak transaksi `409 INSUFFICIENT_STOCK`; setiap pemotongan menulis `StockMovement` tipe `OUT` dengan `referenceCode` nomor pesanan | Diputuskan sementara 9 Desember 2026 (opsi otomatis); menunggu paraf Owner |
+| Keputusan Pra-UAT 07 (sementara) | Pengeluaran punya `fundingSource`; hanya `DARI_LACI_KASIR` mengurangi `expectedCash` closing, `TRANSFER_BANK_OWNER` tetap biaya outlet | Diputuskan sementara 9 Desember 2026 (opsi teknis B); menunggu paraf Owner |
+| Keputusan Pra-UAT 10/11 (sementara) | Manager dapat "Sinkron ulang" atau "Tandai selesai manual" (catatan wajib ≥5 karakter) pada order `needs_review`; data tidak dihapus | Diputuskan sementara 9 Desember 2026 (opsi teknis A); menunggu paraf Owner |
+| Keputusan Pra-UAT 12 (sementara) | Antrean offline berumur > 24 jam memblokir transaksi baru sampai disinkronkan | Diputuskan sementara 9 Desember 2026 (opsi retensi 24 jam); menunggu paraf Owner |
+| OD-20/21 (sementara) | Retensi app-abandon Manager/Owner 15 menit: mobile melaporkan BACKGROUND/FOREGROUND via `POST /auth/session-status`, server mencabut sesi bila backgrounded >15 menit (`AuthSession.backgroundedAt`) | Diputuskan sementara 9 Desember 2026; menunggu paraf Owner |
 
 ## B. Pertanyaan yang harus dikunci
 
@@ -78,7 +84,7 @@ File ini mencegah developer/AI mengubah pertanyaan yang belum dijawab menjadi fa
 2. Proposal lama menyebut beberapa opsi pembayaran termasuk ShopeeFood, sedangkan batasan proposal yang lebih baru membatasi MVP pada pencatatan Cash/QRIS dan tidak mengintegrasikan delivery/payment gateway. Pakai Cash/QRIS untuk MVP sampai ada keputusan baru.
 3. Beberapa dokumen lama menggunakan istilah “Net Profit”/“Laba”. Jangan implementasikan istilah itu sebelum komponen perhitungan dan definisi akuntansinya tervalidasi.
 4. Proposal pilot menyebut satu outlet Rumbai; kebutuhan arsitektur terbaru menyatakan aplikasi harus mendukung banyak outlet. Gunakan desain multi-outlet, tetapi data uji dan UAT dibatasi pada Rumbai.
-5. Semua session setting lama 30 hari digantikan oleh kebijakan role-based tanggal 13 November 2026. Implementasi auth saat ini belum menerapkan kebijakan tersebut.
+5. Semua session setting lama 30 hari digantikan oleh kebijakan role-based tanggal 13 November 2026. Implementasi auth sudah menerapkan cap sesi, idle timeout, rotasi refresh token, dan auto-lock mobile; sisa terbukanya hanya sinyal app-abandon Manager/Owner (OD-20, OD-21).
 6. Offline support bukan offline penuh: POS/waste saja boleh masuk queue SQLite; transfer dan penyesuaian stok harus online. QRIS offline harus pending reconciliation.
 7. Harga global bukan keputusan final; tunggu konfirmasi Seroo sebelum menetapkan aturan final atau schema.
 

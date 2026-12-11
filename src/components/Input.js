@@ -18,6 +18,8 @@ export default function Input({
   leftIcon,
   rightIcon,
   hideLabel = false,
+  multiline = false,
+  numberOfLines,
   onFocus,
   onBlur,
 }) {
@@ -45,6 +47,7 @@ export default function Input({
         <TextInput
           style={[
             styles.input,
+            multiline && styles.inputMultiline,
             disabled && styles.inputDisabled,
             error && !isFocused && styles.inputError,
             isFocused && error && styles.inputErrorFocused,
@@ -59,6 +62,8 @@ export default function Input({
           autoCapitalize={autoCapitalize}
           returnKeyType={returnKeyType}
           maxLength={maxLength}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
           editable={!disabled}
           onFocus={handleFocus}
           onBlur={handleBlur}
@@ -121,6 +126,13 @@ const styles = StyleSheet.create({
     fontSize: sizes.md.fontSize,
     color: colors.light.textPrimary,
     padding: 0,
+  },
+  // Area teks multi-baris (alasan koreksi/pembatalan).
+  inputMultiline: {
+    height: undefined,
+    minHeight: 88,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'top',
   },
   inputDisabled: {
     backgroundColor: colors.light.surfaceSecondary,

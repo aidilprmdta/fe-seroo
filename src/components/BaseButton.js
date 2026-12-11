@@ -74,9 +74,15 @@ export default function BaseButton({
 
   const isLightText = isPrimary || isDanger;
 
-  const textColorStyle = isLightText
-    ? styles.onPrimary
-    : styles.onSurface;
+  // Figma 52:8 / 134:1389: disabled memakai latar soft + label Muted, bukan opacity.
+  // Saat loading tombol tetap memakai warna variannya supaya progres terbaca.
+  const isDisabled = disabled && !loading;
+
+  const textColorStyle = isDisabled
+    ? styles.onDisabled
+    : isLightText
+      ? styles.onPrimary
+      : styles.onSurface;
 
   const indicatorColor = isLightText
     ? colors.light.onPrimary
@@ -114,7 +120,7 @@ export default function BaseButton({
         selectedVariant,
 
         pressed && !disabled && !loading && styles.pressed,
-        disabled && styles.disabled,
+        isDisabled && styles.disabled,
         loading && styles.loading,
       ]}
     >
@@ -187,8 +193,8 @@ const styles = StyleSheet.create({
   },
 
   secondary: {
-    backgroundColor: colors.light.background,
-    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+    borderColor: colors.light.goldBorder,
   },
 
   outline: {
@@ -202,8 +208,8 @@ const styles = StyleSheet.create({
   },
 
   danger: {
-    backgroundColor: colors.light.danger,
-    borderColor: colors.light.danger,
+    backgroundColor: colors.light.maroon,
+    borderColor: colors.light.maroon,
   },
 
   label: {
@@ -219,12 +225,17 @@ const styles = StyleSheet.create({
     color: colors.light.textPrimary,
   },
 
+  onDisabled: {
+    color: colors.light.textSecondary,
+  },
+
   pressed: {
     opacity: 0.85,
   },
 
   disabled: {
-    opacity: 0.5,
+    backgroundColor: colors.light.disabledSurface,
+    borderColor: colors.light.border,
   },
 
   loading: {

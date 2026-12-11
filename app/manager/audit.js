@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useAuth } from "../../src/auth/AuthContext";
 import { createApiRequestWrapper } from "../../src/api/api";
@@ -28,45 +29,14 @@ import AppShell from "../../src/components/AppShell";
 import Badge from "../../src/components/Badge";
 import BaseButton from "../../src/components/BaseButton";
 import EmptyState from "../../src/components/EmptyState";
+import FilterPill from "../../src/components/FilterPill";
 import Modal from "../../src/components/Modal";
 import Notice from "../../src/components/Notice";
 import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 
 const PAGE_SIZE = 20;
 
-function FilterChips({ label, options, value, onChange }) {
-  return (
-    <View style={styles.filterGroup}>
-      <Text style={styles.filterLabel}>{label}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-      >
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <Pressable
-              key={`${label}-${option.value}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => onChange(option.value)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text
-                style={[styles.chipText, active && styles.chipTextActive]}
-                numberOfLines={1}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
+// Figma "Audit · Manager" (HP & Tablet): filter tampil sebagai satu baris pill.
 function activityTag(log) {
   const day = formatAuditDay(log.createdAt);
   const module = moduleLabel(log.resourceType).toUpperCase();
@@ -99,9 +69,15 @@ export default function ManagerAuditScreen() {
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState("TODAY");
   const [module, setModule] = useState("");
+  const [actorUserId, setActorUserId] = useState("");
   const [outcome, setOutcome] = useState("");
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
+  // Tidak ada endpoint daftar aktor; opsi filter pengguna diambil dari aktor
+  // yang pernah muncul di hasil, jadi tidak hilang saat filter diganti.
+  const [actors, setActors] = useState([]);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 768;
 
   const load = useCallback(async () => {
     if (!outletId) {
@@ -116,12 +92,23 @@ export default function ManagerAuditScreen() {
       const params = buildAuditQuery({
         period,
         module,
+        actorUserId,
         outcome,
         page,
         pageSize: PAGE_SIZE,
       });
       const response = await api.listOutletAuditLogs(outletId, params);
-      setLogs(response?.data?.auditLogs ?? []);
+      const nextLogs = response?.data?.auditLogs ?? [];
+      setLogs(nextLogs);
+      setActors((previous) => {
+        const byId = new Map(previous.map((actor) => [actor.value, actor]));
+        for (const log of nextLogs) {
+          if (log.actor?.id) {
+            byId.set(log.actor.id, { value: log.actor.id, label: log.actor.name });
+          }
+        }
+        return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label));
+      });
       setPagination(
         response?.data?.pagination ?? {
           page,
@@ -136,10 +123,16 @@ export default function ManagerAuditScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [apiRequest, outletId, period, module, outcome, page]);
+  }, [apiRequest, outletId, period, module, actorUserId, outcome, page]);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   const detailMetadata = useMemo(
@@ -147,18 +140,34 @@ export default function ManagerAuditScreen() {
     [detail],
   );
 
+  const actorOptions = useMemo(
+    () => [{ value: "", label: "Semua pengguna" }, ...actors],
+    [actors],
+  );
+
   const applyFilter = (setter) => (value) => {
     setter(value);
     setPage(1);
     setLoading(true);
   };
+  // Figma: Manager "Riwayat Aktivitas" vs Owner Mitra "Aktivitas Outlet".
+  const title = isOwner
+    ? "Aktivitas Outlet"
+    : isWide
+      ? "Riwayat Aktivitas Outlet"
+      : "Riwayat Aktivitas";
+  const subtitle = isWide
+    ? isOwner
+      ? "Ruang lingkup: outlet mitra"
+      : outletLabel
+    : undefined;
   return (
     <AppShell
       navRole={navRole}
       active="aktivitas"
       roleLabel={roleLabel}
-      title="Riwayat Aktivitas Outlet"
-      subtitle={outletLabel}
+      title={title}
+      subtitle={subtitle}
       outletLabel={outletLabel}
       refreshControl={
         <RefreshControl
@@ -172,33 +181,50 @@ export default function ManagerAuditScreen() {
     >
       {error ? <Notice message={error} type="error" /> : null}
 
-      <View style={styles.filters}>
-        <FilterChips
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filters}
+      >
+        <FilterPill
           label="Periode"
           options={AUDIT_PERIODS}
           value={period}
           onChange={applyFilter(setPeriod)}
+          active
         />
-        <FilterChips
+        <FilterPill
           label="Modul"
           options={AUDIT_MODULES}
           value={module}
           onChange={applyFilter(setModule)}
         />
-        <FilterChips
-          label="Status"
-          options={AUDIT_OUTCOMES}
-          value={outcome}
-          onChange={applyFilter(setOutcome)}
+        <FilterPill
+          label="Pengguna"
+          options={actorOptions}
+          value={actorUserId}
+          onChange={applyFilter(setActorUserId)}
         />
-      </View>
+        {isWide ? (
+          <FilterPill
+            label="Status"
+            options={AUDIT_OUTCOMES}
+            value={outcome}
+            onChange={applyFilter(setOutcome)}
+          />
+        ) : null}
+      </ScrollView>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.infoKicker}>RIWAYAT PERUBAHAN</Text>
-        <Text style={styles.infoText}>
-          Aktivitas operasional outlet tercatat di satu tempat.
-        </Text>
-      </View>
+      {isWide ? (
+        <View style={styles.infoCard}>
+          <Text style={styles.infoKicker}>RIWAYAT PERUBAHAN</Text>
+          <Text style={styles.infoText}>
+            {isOwner
+              ? "Aktivitas outlet yang menjadi tanggung jawab mitra."
+              : "Aktivitas operasional outlet tercatat di satu tempat."}
+          </Text>
+        </View>
+      ) : null}
 
       {loading ? (
         <View style={styles.loadingBox}>
@@ -242,7 +268,7 @@ export default function ManagerAuditScreen() {
         </View>
       )}
 
-      {!loading && logs.length > 0 ? (
+      {!loading && logs.length > 0 && (pagination.hasNextPage || page > 1) ? (
         <View style={styles.pager}>
           <View style={styles.pagerButton}>
             <BaseButton
@@ -275,7 +301,9 @@ export default function ManagerAuditScreen() {
       ) : null}
 
       <Text style={styles.footer}>
-        Hanya aktivitas outlet yang ditugaskan.
+        {isOwner
+          ? "Data dibatasi pada outlet milik/yang ditugaskan."
+          : "Hanya aktivitas outlet yang ditugaskan."}
       </Text>
       <Modal
         visible={Boolean(detail)}
@@ -346,39 +374,8 @@ function DetailRow({ label, value }) {
 }
 
 const styles = StyleSheet.create({
-  filters: { gap: spacing.sm },
-  filterGroup: { gap: spacing.xs },
-  filterLabel: {
-    ...typography.fontFamily.semibold,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.xs,
-    color: colors.light.textSecondary,
-    textTransform: "uppercase",
-  },
-  chipRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    paddingVertical: 2,
-  },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    justifyContent: "center",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    backgroundColor: colors.light.surface,
-  },
-  chipActive: {
-    backgroundColor: colors.light.primary,
-    borderColor: colors.light.primary,
-  },
-  chipText: {
-    ...typography.fontFamily.medium,
-    fontSize: typography.sizes.xs,
-    color: colors.light.textSecondary,
-  },
-  chipTextActive: { color: colors.light.onPrimary },
+  // Baris pill filter: tinggi 34, radius 17 (Figma "Audit · Manager").
+  filters: { flexDirection: "row", gap: spacing.sm, paddingVertical: 2 },
   infoCard: {
     padding: spacing.md,
     gap: spacing.xs,

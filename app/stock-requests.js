@@ -1,8 +1,17 @@
-// StockRequestsScreen — permintaan stok crew + persetujuan manager
+// StockRequestsScreen — permintaan stok crew + antrean verifikasi manager
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  RefreshControl,
+  ActivityIndicator,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
 import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { createStockRequestsApi } from '../src/api/stock-requests';
 import { createInventoryApi } from '../src/api/inventory';
@@ -34,10 +43,13 @@ function statusLabel(status) {
 
 export default function StockRequestsScreen() {
   const { user, selection, apiRequest } = useAuth();
+  const router = useRouter();
   const outletId = selection.activeOutletId;
   const membership = user?.memberships?.find((m) => m.outletId === outletId);
   const role = membership?.role;
   const outletLabel = membership?.outletName || 'Outlet';
+  const { width } = useWindowDimensions();
+  const isPhone = width < 768;
 
   const [requests, setRequests] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -48,7 +60,6 @@ export default function StockRequestsScreen() {
   const [modal, setModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ inventoryItemId: '', quantity: '', note: '' });
-  const [decision, setDecision] = useState(null);
   const [success, setSuccess] = useState(null);
 
   const getApi = useCallback(() => {
@@ -140,40 +151,23 @@ export default function StockRequestsScreen() {
     }
   }, [form, getApi, outletId, loadRequests]);
 
-  const openDecision = useCallback((request, status) => {
-    setDecision({ requestId: request.id, status });
-    setError(null);
-    setSuccess(null);
-    setModal('decision');
-  }, []);
-
-  const handleDecision = useCallback(async () => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      await getApi().stockApi.processRequest(outletId, decision.requestId, {
-        status: decision.status,
-      });
-      setSuccess(
-        decision.status === 'APPROVED'
-          ? 'Permintaan disetujui.'
-          : 'Permintaan ditolak.',
-      );
-      setModal(null);
-      loadRequests();
-    } catch (err) {
-      setError(err?.message || 'Keputusan gagal disimpan.');
-    } finally {
-      setSubmitting(false);
-    }
-  }, [decision, getApi, outletId, loadRequests]);
+  const openDetail = useCallback(
+    (requestId) => {
+      router.push({ pathname: '/stock-request-detail', params: { id: requestId } });
+    },
+    [router],
+  );
 
   return (
     <AppShell
       navRole={role === 'MANAGER' ? 'manager' : 'crew'}
       active="permintaan"
-      title="Permintaan Stok"
-      subtitle={`Outlet: ${outletLabel}`}
+      title={role === 'MANAGER' ? 'Permintaan stok' : 'Permintaan Stok'}
+      subtitle={
+        role === 'MANAGER'
+          ? 'Tinjau permintaan Crew untuk outlet ini.'
+          : `Outlet: ${outletLabel}`
+      }
       roleLabel={role === 'MANAGER' ? 'Manager' : 'CREW · OUTLET'}
       outletLabel={outletLabel}
       contentStyle={styles.container}
@@ -186,7 +180,9 @@ export default function StockRequestsScreen() {
           <BaseButton label="Buat Permintaan Stok" onPress={openCreate} fullWidth size="lg" />
         )}
 
-        <Text style={styles.sectionTitle}>Permintaan Aktif</Text>
+        {!(role === 'MANAGER' && isPhone) && (
+          <Text style={styles.sectionTitle}>Permintaan Aktif</Text>
+        )}
         {loading ? (
           <View style={styles.loading}>
             <ActivityIndicator size="large" color={colors.light.primary} />
@@ -198,36 +194,71 @@ export default function StockRequestsScreen() {
             title="Tidak ada permintaan"
             subtitle="Permintaan stok akan muncul di sini."
           />
+        ) : role === 'MANAGER' && isPhone ? (
+          <>
+            {/* Figma HP (64:510): kartu "Permintaan masuk" dengan baris dipisah divider,
+                pill status, dan tombol aksi per status. Keputusan tetap di layar detail. */}
+            <Card style={styles.inboxCard}>
+              <Text style={styles.inboxTitle}>Permintaan masuk</Text>
+              {requests.map((r, idx) => {
+                const item = r.items?.[0];
+                const pending = r.status === 'PENDING';
+                return (
+                  <View key={r.id}>
+                    {idx > 0 ? <View style={styles.inboxDivider} /> : null}
+                    <Text style={styles.inboxItem} numberOfLines={1}>
+                      {item?.itemName || 'Tanpa item'}
+                    </Text>
+                    <Text style={styles.inboxMeta}>
+                      Jumlah · Satuan: {item?.quantity || 0} {item?.unit || ''}
+                    </Text>
+                    <View style={styles.inboxBadgeRow}>
+                      <Badge label={statusLabel(r.status).toUpperCase()} size="sm" />
+                    </View>
+                    <BaseButton
+                      label={pending ? 'Tinjau dan proses' : 'Lihat detail'}
+                      variant={pending ? 'primary' : 'secondary'}
+                      onPress={() => openDetail(r.id)}
+                      fullWidth
+                      size="sm"
+                    />
+                  </View>
+                );
+              })}
+            </Card>
+            <Card style={styles.ruleCard}>
+              <Text style={styles.ruleTitle}>Aturan stok</Text>
+              <Text style={styles.ruleText}>
+                Menyetujui permintaan tidak otomatis menambah saldo. Catat jumlah aktual pada proses
+                Stok Masuk setelah barang diterima.
+              </Text>
+            </Card>
+          </>
         ) : (
           requests.map((r) => (
-            <Card key={r.id} style={styles.requestCard}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.requestTitle}>
-                  {r.items?.[0]?.itemName || 'Tanpa item'}
-                </Text>
-                <Badge label={statusLabel(r.status)} />
-              </View>
-              <Text style={styles.requestMeta}>
-                Qty: {r.items?.[0]?.quantity || 0}
-                {r.note ? ` · ${r.note}` : ''}
-              </Text>
-              {role === 'MANAGER' && r.status === 'PENDING' && (
-                <View style={styles.rowActions}>
-                  <TouchableOpacity
-                    style={[styles.action, styles.actionApprove]}
-                    onPress={() => openDecision(r, 'APPROVED')}
-                  >
-                    <Text style={[styles.actionText, styles.actionApproveText]}>Setujui</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.action, styles.actionReject]}
-                    onPress={() => openDecision(r, 'REJECTED')}
-                  >
-                    <Text style={[styles.actionText, styles.actionRejectText]}>Tolak</Text>
-                  </TouchableOpacity>
+            <TouchableOpacity
+              key={r.id}
+              activeOpacity={0.8}
+              onPress={() => openDetail(r.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Buka detail permintaan ${r.items?.[0]?.itemName || 'stok'}`}
+            >
+              <Card style={styles.requestCard}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.requestTitle}>
+                    {r.items?.[0]?.itemName || 'Tanpa item'}
+                  </Text>
+                  <Badge label={statusLabel(r.status)} />
                 </View>
-              )}
-            </Card>
+                <Text style={styles.requestMeta}>
+                  Qty: {r.items?.[0]?.quantity || 0}
+                  {r.note ? ` · ${r.note}` : ''}
+                </Text>
+                <Text style={styles.detailLink}>
+                  {role === 'MANAGER' && r.status === 'PENDING' ? 'PERIKSA PERMINTAAN' : 'LIHAT DETAIL'}
+                </Text>
+              </Card>
+            </TouchableOpacity>
           ))
         )}
 
@@ -270,32 +301,6 @@ export default function StockRequestsScreen() {
           <Input label="Catatan" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} placeholder="Opsional" />
         </View>
       </Modal>
-
-      <Modal
-        visible={modal === 'decision'}
-        onClose={() => setModal(null)}
-        title={decision?.status === 'APPROVED' ? 'Setujui Permintaan' : 'Tolak Permintaan'}
-        subtitle="Keputusan akan dicatat di audit log."
-        footer={
-          <BaseButton
-            label={decision?.status === 'APPROVED' ? 'Setujui' : 'Tolak'}
-            onPress={handleDecision}
-            loading={submitting}
-            fullWidth
-            size="lg"
-            variant={decision?.status === 'APPROVED' ? 'primary' : 'danger'}
-          />
-        }
-      >
-        <View style={styles.modalContent}>
-          {error && <Notice message={error} type="error" />}
-          <Text style={styles.modalText}>
-            {decision?.status === 'APPROVED'
-              ? 'Keputusan dicatat di audit log. Stok baru berubah setelah stok masuk dicatat Manager.'
-              : 'Permintaan akan ditutup tanpa perubahan stok.'}
-          </Text>
-        </View>
-      </Modal>
     </AppShell>
   );
 }
@@ -330,24 +335,55 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
   },
-  rowActions: { flexDirection: 'row', gap: spacing.sm },
-  action: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.sm,
-    backgroundColor: colors.light.surfaceSecondary,
-    alignItems: 'center',
+  detailLink: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.primary,
   },
-  actionApprove: { backgroundColor: colors.light.successSurface },
-  actionReject: { backgroundColor: colors.light.dangerSurface },
-  actionText: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
+  // Figma HP (64:510): kartu "Permintaan masuk" + kartu "Aturan stok".
+  inboxCard: { gap: spacing.md },
+  inboxTitle: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 14,
+    color: colors.light.textPrimary,
+  },
+  inboxItem: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  inboxMeta: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
     color: colors.light.textSecondary,
+    marginTop: 2,
   },
-  actionApproveText: { color: colors.light.success },
-  actionRejectText: { color: colors.light.danger },
+  inboxBadgeRow: { flexDirection: 'row', marginVertical: spacing.sm },
+  inboxDivider: {
+    height: 1,
+    backgroundColor: colors.light.border,
+    marginVertical: spacing.md,
+  },
+  ruleCard: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderColor: colors.light.border,
+    gap: spacing.xs,
+  },
+  ruleTitle: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 10,
+    color: colors.light.maroon,
+  },
+  ruleText: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    lineHeight: 14,
+    color: colors.light.maroon,
+  },
   modalContent: { padding: spacing.md, gap: spacing.md },
   modalLabel: {
     ...typography.fontFamily.medium,

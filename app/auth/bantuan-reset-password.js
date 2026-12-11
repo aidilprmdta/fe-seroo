@@ -22,14 +22,20 @@ const STEPS = [
   {
     title: 'Verifikasi identitas',
     text: 'Sebutkan username dan outlet terdaftar. Jangan kirim password lama.',
+    tabletText:
+      'Konfirmasi username, nama akun, dan outlet yang terdaftar. Jangan bagikan password lama.',
   },
   {
     title: 'Terima password sementara',
     text: 'Owner Pusat melakukan reset setelah memverifikasi permintaan.',
+    tabletText:
+      'Owner Pusat melakukan reset dari menu Manajemen Akun setelah pemeriksaan.',
   },
   {
     title: 'Ganti setelah login',
     text: 'Password sementara wajib diganti sebelum menggunakan aplikasi.',
+    tabletText:
+      'Password sementara hanya satu kali akses dan wajib diganti sebelum melanjutkan.',
   },
 ];
 
@@ -41,6 +47,14 @@ export default function BantuanResetPasswordScreen() {
   const handleBack = useCallback(() => {
     router.replace(ROUTES.login);
   }, [router]);
+
+  const previewLink = (
+    <Pressable onPress={() => router.push(ROUTES.changePassword)}>
+      <Text style={[styles.previewLink, isTablet && styles.sidebarLink]}>
+        Lihat contoh layar ganti password →
+      </Text>
+    </Pressable>
+  );
 
   const content = (
     <>
@@ -55,7 +69,7 @@ export default function BantuanResetPasswordScreen() {
           <Text style={styles.eyebrow}>BANTUAN AKUN</Text>
           <Text style={styles.title}>Butuh reset password?</Text>
           <Text style={styles.subtitle}>
-            Reset dilakukan oleh Owner Pusat untuk menjaga akses akun.
+            Reset dilakukan oleh Owner Pusat untuk memungkinkan akses akun.
           </Text>
         </>
       )}
@@ -68,7 +82,9 @@ export default function BantuanResetPasswordScreen() {
             </View>
             <View style={styles.stepBody}>
               <Text style={styles.stepTitle}>{step.title}</Text>
-              <Text style={styles.stepText}>{step.text}</Text>
+              <Text style={styles.stepText}>
+                {isTablet ? step.tabletText : step.text}
+              </Text>
             </View>
           </View>
         ))}
@@ -85,9 +101,7 @@ export default function BantuanResetPasswordScreen() {
         </Text>
       </View>
 
-      <Pressable onPress={() => router.push(ROUTES.changePassword)}>
-        <Text style={styles.previewLink}>Lihat contoh layar ganti password →</Text>
-      </Pressable>
+      {isTablet ? null : previewLink}
 
       <BaseButton
         label="Kembali ke login"
@@ -109,6 +123,7 @@ export default function BantuanResetPasswordScreen() {
             <Text style={styles.sidebarCopy}>
               Akun dikelola oleh Owner Pusat. Reset dilakukan setelah identitas pengguna diverifikasi.
             </Text>
+            {previewLink}
             <Text style={styles.sidebarFootnote}>Tidak ada pendaftaran mandiri.</Text>
           </View>
           <ScrollView
@@ -203,7 +218,12 @@ const styles = StyleSheet.create({
     ...typography.fontFamily.regular,
     fontSize: 12,
     color: colors.light.surface,
+    marginTop: spacing.md,
+  },
+  sidebarLink: {
+    color: colors.light.primaryLight,
     marginTop: 'auto',
+    marginBottom: spacing.md,
   },
   tabletScroll: { flex: 1 },
   tabletContent: {

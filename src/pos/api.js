@@ -87,12 +87,12 @@ export function createPosApi({ request }) {
       );
       return assertOrderResult(data);
     },
-    async verifyQris(outletId, orderId, { notes } = {}) {
+    async verifyQris(outletId, orderId, referenceNumber) {
       const data = await request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders/${encodeURIComponent(orderId)}/verify-qris`,
         {
           method: "POST",
-          body: notes ? { notes } : {},
+          body: { referenceNumber },
         },
       );
       return assertOrderResult(data);

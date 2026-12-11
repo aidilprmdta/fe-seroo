@@ -98,16 +98,18 @@ export default function GantiPasswordScreen() {
         </>
       )}
 
-      <View style={styles.alertBox}>
-        <Text style={styles.alertTitle}>
-          {forced ? 'Perubahan wajib' : 'Perubahan akun'}
-        </Text>
-        <Text style={styles.alertText}>
-          {forced
-            ? 'Langkah ini tidak dapat dilewati.'
-            : 'Password baru akan langsung aktif setelah disimpan.'}
-        </Text>
-      </View>
+      {isTablet ? null : (
+        <View style={styles.alertBox}>
+          <Text style={styles.alertTitle}>
+            {forced ? 'Perubahan wajib' : 'Perubahan akun'}
+          </Text>
+          <Text style={styles.alertText}>
+            {forced
+              ? 'Langkah ini tidak dapat dilewati.'
+              : 'Password baru akan langsung aktif setelah disimpan.'}
+          </Text>
+        </View>
+      )}
 
       {isPreview && (
         <Notice
@@ -144,10 +146,20 @@ export default function GantiPasswordScreen() {
         />
       </View>
 
-      <Text style={styles.helper}>
-        Password baru harus sesuai kebijakan keamanan Seroo. Konfirmasi harus sama
-        dengan password baru.
-      </Text>
+      {isTablet ? (
+        <View style={styles.alertBox}>
+          <Text style={styles.alertTitle}>Validasi password</Text>
+          <Text style={styles.alertText}>
+            Ikuti kebijakan keamanan Seroo. Password baru dan konfirmasi harus sama.
+            Aturan panjang dan kompleksitas mengikuti konfigurasi backend.
+          </Text>
+        </View>
+      ) : (
+        <Text style={styles.helper}>
+          Password baru harus sesuai kebijakan keamanan Seroo. Konfirmasi harus sama
+          dengan password baru.
+        </Text>
+      )}
 
       <BaseButton
         label="Simpan password baru"

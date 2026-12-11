@@ -1,5 +1,3 @@
-import { createApiClient } from './api.js';
-
 export function createOrdersApi({ request }) {
   return {
     async createOrder(outletId, orderData) {
@@ -16,8 +14,20 @@ export function createOrdersApi({ request }) {
       const data = await request.get(path);
       return data;
     },
-    async verifyQris(outletId, orderId, verifiedById) {
-      const data = await request.post(`/outlets/${outletId}/orders/${orderId}/verify-qris`, { verifiedById });
+    async verifyQris(outletId, orderId, referenceNumber) {
+      // RRN wajib: backend menolak verifikasi tanpa nomor referensi 6-24 digit.
+      const data = await request.post(
+        `/outlets/${outletId}/orders/${orderId}/verify-qris`,
+        { referenceNumber },
+      );
+      return data;
+    },
+    // Menandai pembayaran belum diterima / nominal tidak sesuai → status order BELUM_LUNAS.
+    async markPaymentNotReceived(outletId, orderId, payload = {}) {
+      const data = await request.post(
+        `/outlets/${outletId}/orders/${orderId}/payment-unconfirmed`,
+        payload,
+      );
       return data;
     },
     async cancelOrder(outletId, orderId, cancelData) {

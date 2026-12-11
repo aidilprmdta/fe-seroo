@@ -1,18 +1,30 @@
 // CrewShopeeFoodScreen — Pemesanan dari platform eksternal (ShopeeFood/Grab)
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createCatalogApi } from '../../src/api/catalog';
 import { createOrdersApi } from '../../src/api/orders';
 import { createApiRequestWrapper } from '../../src/api/api';
-import { colors, spacing, typography, radii } from '../../src/theme/tokens';
+import { colors, spacing, typography } from '../../src/theme/tokens';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
 import BaseButton from '../../src/components/BaseButton';
-import EmptyState from '../../src/components/EmptyState';
 import AppShell from '../../src/components/AppShell';
+import Modal from '../../src/components/Modal';
 import Notice from '../../src/components/Notice';
+
+// Figma 37:545/88:4: dua pil 156x32 per baris. Dua opsi tambahan dipertahankan
+// karena pesanan ShopeeFood di lapangan juga dibayar tunai atau QRIS di outlet.
+const PAYMENT_OPTIONS = [
+  { key: 'SHOPEEFOOD_IN_APP', label: 'IN-APP' },
+  { key: 'SHOPEEFOOD_COD', label: 'COD' },
+  { key: 'CASH', label: 'TUNAI' },
+  { key: 'QRIS', label: 'QRIS' },
+];
+
+// Figma 37:553–37:560: empat titik progres pada kartu "Status pesanan".
+const HANDOFF_STEPS = ['Dicatat', 'Sedang dibuat', 'Siap diserahkan', 'Diserahkan ke driver'];
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -20,7 +32,7 @@ function formatRupiah(value) {
 }
 
 export default function CrewShopeeFoodScreen() {
-  const { user, selection, apiRequest } = useAuth();
+  const { selection, apiRequest } = useAuth();
   const outletId = selection?.activeOutletId;
 
   const [catalog, setCatalog] = useState(null);
@@ -34,6 +46,7 @@ export default function CrewShopeeFoodScreen() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const loadCatalog = useCallback(async () => {
     if (!outletId) return;
@@ -50,7 +63,13 @@ export default function CrewShopeeFoodScreen() {
   }, [outletId, apiRequest]);
 
   useEffect(() => {
-    loadCatalog();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadCatalog();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadCatalog]);
 
   const products = catalog?.data?.products ?? [];
@@ -103,245 +122,244 @@ export default function CrewShopeeFoodScreen() {
   return (
     <AppShell
       navRole="crew"
-      active="shopee"
-      title="ShopeeFood"
-      subtitle="Terima & catat pesanan dari platform eksternal."
+      active="menu"
+      title="Pesanan ShopeeFood"
+      subtitle="Sumber: ShopeeFood · Dicatat manual, tanpa sinkron otomatis."
       roleLabel="CREW · OUTLET"
       outletLabel={outletId || 'Outlet'}
       scopeLabel={outletId || 'Outlet'}
       contentStyle={styles.container}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {error && <Notice message={error} type="error" />}
+      {error && <Notice message={error} type="error" />}
 
-        {!saved ? (
-          <>
-            <Card style={styles.formCard}>
-              <Text style={styles.sectionTitle}>Input pesanan Shopee</Text>
+      {!saved ? (
+        <View style={styles.formCard}>
+          <View style={styles.sourcePill}>
+            <Text style={styles.sourcePillText}>SHOPEEFOOD</Text>
+          </View>
 
-              <View style={styles.rowBetween}>
-                <Text style={styles.label}>Platform order number</Text>
-                <Text style={styles.hint}>Contoh: LM00012345</Text>
-              </View>
-              <Input
-                value={form.platformOrderNumber}
-                onChangeText={(v) => setForm({ ...form, platformOrderNumber: v })}
-                placeholder="LM00012345"
-              />
+          <Text style={styles.fieldLabel}>Nomor pesanan</Text>
+          <Input
+            value={form.platformOrderNumber}
+            onChangeText={(v) => setForm({ ...form, platformOrderNumber: v })}
+            placeholder="Masukkan ID order"
+          />
 
-              <View style={styles.rowBetween}>
-                <Text style={styles.label}>Produk & varian</Text>
-                <Text style={styles.hint}>Dari katalog outlet</Text>
-              </View>
-              {loading ? (
-                <Text style={styles.hint}>Memuat katalog...</Text>
-              ) : flatVariants.length === 0 ? (
-                <EmptyState
-                  title="Katalog kosong"
-                  description="Tidak ada produk aktif untuk outlet ini."
-                />
-              ) : (
-                flatVariants.map((variant) => (
-                  <TouchableOpacity
-                    key={variant.id}
-                    style={[styles.methodRow, selectedVariant?.id === variant.id && styles.methodRowActive]}
-                    onPress={() => setSelectedVariant(variant)}
-                  >
-                    <View style={styles.methodDot} />
-                    <Text style={[styles.methodText, selectedVariant?.id === variant.id && styles.methodTextActive]}>
-                      {variant.productName} · {variant.name} · Rp {formatRupiah(variant.price)}
-                    </Text>
-                  </TouchableOpacity>
-                ))
-              )}
+          <Text style={styles.fieldLabel}>Menu dan ukuran</Text>
+          <Pressable
+            style={styles.fieldButton}
+            onPress={() => setPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Pilih produk dan ukuran"
+          >
+            <Text
+              style={selectedVariant ? styles.fieldValue : styles.fieldPlaceholder}
+              numberOfLines={1}
+            >
+              {selectedVariant
+                ? `${selectedVariant.productName} · ${selectedVariant.name}`
+                : 'Pilih produk dan ukuran'}
+            </Text>
+          </Pressable>
 
-              <View style={styles.rowBetween}>
-                <Text style={styles.label}>Quantity</Text>
-                <Text style={styles.hint}>Jumlah pesanan</Text>
-              </View>
-              <Input
-                value={form.quantity}
-                onChangeText={(v) => setForm({ ...form, quantity: v })}
-                placeholder="1"
-                keyboardType="numeric"
-              />
+          <Text style={styles.fieldLabel}>Jumlah cup</Text>
+          <Input
+            value={form.quantity}
+            onChangeText={(v) => setForm({ ...form, quantity: v })}
+            placeholder="Masukkan jumlah"
+            keyboardType="numeric"
+          />
 
-              <Text style={styles.sectionTitle}>Metode pembayaran</Text>
-              {[
-                { key: 'SHOPEEFOOD_IN_APP', label: 'ShopeeFood In-App (settlement platform)' },
-                { key: 'SHOPEEFOOD_COD', label: 'ShopeeFood COD (dibayar ke driver)' },
-                { key: 'CASH', label: 'Cash di outlet' },
-                { key: 'QRIS', label: 'QRIS (menunggu verifikasi kasir)' },
-              ].map((method) => (
-                <TouchableOpacity
-                  key={method.key}
-                  style={[styles.methodRow, form.paymentMethod === method.key && styles.methodRowActive]}
-                  onPress={() => setForm({ ...form, paymentMethod: method.key })}
+          <Text style={styles.fieldLabel}>Metode pembayaran pelanggan</Text>
+          <View style={styles.paymentRow}>
+            {PAYMENT_OPTIONS.map((option) => {
+              const active = form.paymentMethod === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  onPress={() => setForm({ ...form, paymentMethod: option.key })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.paymentOption, active && styles.paymentOptionActive]}
                 >
-                  <View style={styles.methodDot} />
-                  <Text style={[styles.methodText, form.paymentMethod === method.key && styles.methodTextActive]}>
-                    {method.label}
+                  <Text
+                    style={[styles.paymentOptionText, active && styles.paymentOptionTextActive]}
+                  >
+                    {option.label}
                   </Text>
-                  <Text style={[styles.methodPilih, form.paymentMethod === method.key && styles.methodPilihActive]}>
-                    PILIH
-                  </Text>
-                </TouchableOpacity>
-              ))}
-
-              <Text style={styles.priceNote}>
-                * Total dihitung backend dari harga katalog. Pesanan tercatat sebagai pesanan POS
-                dengan penanda sumber ShopeeFood.
-              </Text>
-            </Card>
-
-            <BaseButton
-              label="Simpan pesanan Shopee"
-              onPress={handleSubmit}
-              fullWidth
-              size="lg"
-              loading={saving}
-              disabled={saving}
-              style={styles.saveButton}
-            />
-          </>
-        ) : (
-          <Card style={styles.successCard}>
-            <View style={styles.successIcon}>
-              <Icon name="checkmark-circle" size={24} color={colors.light.success} />
-            </View>
-            <Text style={styles.successTitle}>Pesanan tersimpan</Text>
-            <Text style={styles.successSubtitle}>
-              Pesanan ShopeeFood berhasil dicatat. Langkah berikutnya: serah terima ke driver.
-            </Text>
-          </Card>
-        )}
-
-        {/* Driver handoff steps */}
-        <Card style={styles.handoffCard}>
-          <Text style={styles.handoffTitle}>Serah terima ke driver</Text>
-          <View style={styles.steps}>
-            <View style={styles.step}>
-              <View style={styles.stepDot} />
-              <Text style={styles.stepText}>Ambil pesanan dari kurir ShopeeFood</Text>
-            </View>
-            <View style={styles.stepConnector} />
-            <View style={styles.step}>
-              <View style={styles.stepDot} />
-              <Text style={styles.stepText}>Bawa pesanan ke pelanggan</Text>
-            </View>
-            <View style={styles.stepConnector} />
-            <View style={styles.step}>
-              <View style={styles.stepDot} />
-              <Text style={styles.stepText}>Konfirmasi settlement ke outlet</Text>
-            </View>
+                </Pressable>
+              );
+            })}
           </View>
 
-          <View style={styles.settlementNote}>
-            <Text style={styles.settlementNoteTitle}>Settlement</Text>
-            <Text style={styles.settlementNoteText}>
-              Nomor pesanan: {form.platformOrderNumber || '—'}
-              {selectedVariant ? ` · ${selectedVariant.productName} ${selectedVariant.name} · Rp ${formatRupiah(selectedVariant.price)}` : ''}
-            </Text>
-          </View>
+          <BaseButton
+            label="Simpan pesanan"
+            onPress={handleSubmit}
+            fullWidth
+            size="lg"
+            loading={saving}
+            disabled={saving}
+          />
 
-          <View style={styles.outletStatus}>
-            <Text style={styles.outletStatusLabel}>Status outlet</Text>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusBadgeText}>READY</Text>
-            </View>
+          <Text style={styles.priceNote}>
+            Total dihitung backend dari harga katalog. Pesanan tercatat sebagai pesanan POS dengan
+            penanda sumber ShopeeFood.
+          </Text>
+        </View>
+      ) : (
+        <Card style={styles.successCard}>
+          <View style={styles.successIcon}>
+            <Icon name="checkmark-circle" size={24} color={colors.light.success} />
           </View>
+          <Text style={styles.successTitle}>Pesanan tersimpan</Text>
+          <Text style={styles.successSubtitle}>
+            Pesanan ShopeeFood berhasil dicatat. Langkah berikutnya: serah terima ke driver.
+          </Text>
         </Card>
-      </ScrollView>
+      )}
+
+      <View style={styles.handoffCard}>
+        <Text style={styles.handoffTitle}>Status pesanan</Text>
+        <View style={styles.steps}>
+          {HANDOFF_STEPS.map((step) => (
+            <View key={step} style={styles.step}>
+              <View style={styles.stepDot} />
+              <Text style={styles.stepText}>{step}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.handoffNote}>
+          Serah ke driver bukan bukti pembayaran pelanggan atau settlement outlet telah diterima.
+        </Text>
+        <Text style={styles.paymentState}>
+          Status pembayaran pelanggan: mengikuti detail pada aplikasi ShopeeFood.
+        </Text>
+
+        <View style={styles.settlementRow}>
+          <Text style={styles.settlementLabel}>Settlement outlet</Text>
+          <View style={styles.settlementPill}>
+            <Text style={styles.settlementPillText}>BELUM DIREKONSILIASI</Text>
+          </View>
+        </View>
+        <Text style={styles.settlementHint}>
+          Catat pendapatan sesuai angka pada aplikasi; rekonsiliasi outlet dilakukan terpisah.
+        </Text>
+      </View>
+
+      <Modal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Menu dan ukuran"
+        subtitle="Pilih dari katalog outlet ini."
+      >
+        {loading ? (
+          <Text style={styles.fieldPlaceholder}>Memuat katalog…</Text>
+        ) : flatVariants.length === 0 ? (
+          <Text style={styles.fieldPlaceholder}>
+            Tidak ada produk aktif untuk outlet ini.
+          </Text>
+        ) : (
+          flatVariants.map((variant) => {
+            const active = selectedVariant?.id === variant.id;
+            return (
+              <Pressable
+                key={variant.id}
+                onPress={() => {
+                  setSelectedVariant(variant);
+                  setPickerOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.pickerRow, active && styles.pickerRowActive]}
+              >
+                <Text style={styles.pickerText}>
+                  {variant.productName} · {variant.name} · Rp {formatRupiah(variant.price)}
+                </Text>
+              </Pressable>
+            );
+          })
+        )}
+      </Modal>
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg },
-  scrollContent: { paddingBottom: spacing.lg },
+  // Figma 37:529: kartu form 354, radius 12, padding 12.
   formCard: {
     gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  sectionTitle: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textSecondary,
-    marginTop: spacing.md,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: {
-    ...typography.fontFamily.medium,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textPrimary,
-  },
-  hint: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.xs,
-    color: colors.light.textSecondary,
-  },
-  methodRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radii.md,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.light.border,
     backgroundColor: colors.light.surface,
   },
-  methodRowActive: {
-    borderColor: colors.light.primary,
-    backgroundColor: colors.light.surfaceSecondary,
-  },
-  methodDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.light.border,
-  },
-  methodDotActive: {
-    backgroundColor: colors.light.primary,
-  },
-  methodText: {
-    ...typography.fontFamily.medium,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textSecondary,
-  },
-  methodTextActive: {
-    color: colors.light.primary,
-  },
-  methodPilih: {
+  sourcePill: {
     alignSelf: 'flex-start',
     backgroundColor: colors.light.surfaceMuted,
+    borderRadius: 12,
+    height: 23,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 112,
+    paddingHorizontal: 12,
+  },
+  sourcePillText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
     color: colors.light.maroon,
-    fontSize: 7,
-    fontWeight: '700',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  },
+  fieldLabel: {
+    ...typography.fontFamily.medium,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  fieldButton: {
+    height: 37,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
   },
-  methodPilihActive: {
-    backgroundColor: colors.light.primary,
-    color: colors.light.surface,
+  fieldValue: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textPrimary,
   },
+  fieldPlaceholder: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  paymentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  // Figma 37:545/88:4: pil 156x32 radius 12.
+  paymentOption: {
+    flex: 1,
+    minWidth: 140,
+    height: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  paymentOptionActive: { backgroundColor: colors.light.primary },
+  paymentOptionText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.maroon,
+  },
+  paymentOptionTextActive: { color: colors.light.onPrimary },
   priceNote: {
     ...typography.fontFamily.regular,
-    fontSize: typography.sizes.xs,
+    fontSize: 9,
+    lineHeight: 13,
     color: colors.light.textSecondary,
-    marginTop: spacing.sm,
-    lineHeight: 14,
-  },
-  saveButton: {
-    backgroundColor: colors.light.primary,
   },
   successCard: {
     gap: spacing.sm,
@@ -355,101 +373,102 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  successIconText: {
-    fontSize: 24,
-    color: colors.light.success,
-    fontWeight: 'bold',
-  },
   successTitle: {
     ...typography.fontFamily.semibold,
-    fontSize: typography.sizes.base,
+    fontSize: 16,
     color: colors.light.textPrimary,
   },
   successSubtitle: {
     ...typography.fontFamily.regular,
-    fontSize: typography.sizes.sm,
+    fontSize: 12,
     color: colors.light.textSecondary,
     textAlign: 'center',
   },
+  // Figma 37:551: kartu status 354, radius 12, padding 12.
   handoffCard: {
-    gap: spacing.md,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
   },
   handoffTitle: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.base,
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 13,
     color: colors.light.textPrimary,
   },
-  steps: {
-    gap: spacing.sm,
-  },
-  step: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  stepDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.light.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepDotActive: {
-    backgroundColor: colors.light.primary,
-  },
+  steps: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
+  step: { flex: 1, alignItems: 'center', gap: 6 },
+  stepDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.light.primary },
   stepText: {
     ...typography.fontFamily.medium,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textPrimary,
-  },
-  stepConnector: {
-    width: 2,
-    height: 24,
-    backgroundColor: colors.light.border,
-  },
-  settlementNote: {
-    backgroundColor: colors.light.surfaceMuted,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  settlementNoteTitle: {
-    ...typography.fontFamily.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.maroon,
-    marginBottom: spacing.xs,
-  },
-  settlementNoteText: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.sm,
+    fontSize: 8,
+    lineHeight: 11,
     color: colors.light.textSecondary,
-    lineHeight: 14,
+    textAlign: 'center',
   },
-  outletStatus: {
+  handoffNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 8.5,
+    lineHeight: 12,
+    color: colors.light.maroon,
+  },
+  paymentState: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+  },
+  settlementRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    borderRadius: radii.md,
-    backgroundColor: colors.light.surface,
+    gap: spacing.sm,
   },
-  outletStatusLabel: {
-    ...typography.fontFamily.medium,
-    fontSize: typography.sizes.sm,
+  settlementLabel: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
     color: colors.light.textSecondary,
   },
-  statusBadge: {
-    backgroundColor: colors.light.successSurface,
-    borderRadius: 999,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+  settlementPill: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: 11,
+    height: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 162,
+    paddingHorizontal: 12,
   },
-  statusBadgeText: {
-    ...typography.fontFamily.semibold,
-    fontSize: 10,
-    color: colors.light.success,
+  settlementPillText: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 8.5,
+    color: colors.light.maroon,
+  },
+  settlementHint: {
+    ...typography.fontFamily.regular,
+    fontSize: 8.5,
+    lineHeight: 12,
+    color: colors.light.textSecondary,
+  },
+  pickerRow: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  pickerRowActive: {
+    borderColor: colors.light.primary,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  pickerText: {
+    ...typography.fontFamily.medium,
+    fontSize: 12,
+    color: colors.light.textPrimary,
   },
 });

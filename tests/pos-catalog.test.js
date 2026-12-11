@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createApiRequestWrapper } from "../src/api/api.js";
 import { createCatalogApi } from "../src/api/catalog.js";
-import { parseCatalogResponse } from "../src/pos/catalogState.js";
+import { parseCatalogResponse, filterProducts, formatVariantSummary } from "../src/pos/catalogState.js";
 
 test("createCatalogApi.getCatalog memanggil endpoint outlet-scoped melalui apiRequest", async () => {
   const calls = [];
@@ -37,6 +37,31 @@ test("createCatalogApi.getCatalog memanggil endpoint outlet-scoped melalui apiRe
   assert.equal(parsed.products.length, 1);
   assert.equal(parsed.products[0].variants[0].price, "18000");
   assert.equal(parsed.addOns.length, 1);
+});
+
+test("formatVariantSummary merangkum ukuran dan harga dalam satuan K", () => {
+  assert.equal(
+    formatVariantSummary([
+      { name: "Regular", price: "10000" },
+      { name: "Large", price: "12000" },
+      { name: "Special", price: "15500" },
+    ]),
+    "Regular 10K · Large 12K · Special 15.500",
+  );
+  assert.equal(formatVariantSummary([]), "");
+  assert.equal(formatVariantSummary(null), "");
+});
+
+test("filterProducts mencocokkan nama dan kategori", () => {
+  const products = [
+    { name: "Teh Tarik Seroo", category: "Teh Tarik" },
+    { name: "Kopi Tarik", category: "Kopi" },
+    { name: "Milo Tarik", category: null },
+  ];
+  assert.equal(filterProducts(products, "").length, 3);
+  assert.equal(filterProducts(products, "kopi").length, 1);
+  assert.equal(filterProducts(products, "  TARIK  ").length, 3);
+  assert.equal(filterProducts(products, "choco").length, 0);
 });
 
 test("createCatalogApi.getCatalog menolak outletId kosong dan meng-encode outletId", async () => {

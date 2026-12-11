@@ -104,7 +104,14 @@ export default function AdminCatalogScreen() {
   }, [api, scopeOutletId]);
 
   useEffect(() => {
-    loadCatalog();
+    let active = true;
+    // Pola rumah: hindari setState langsung di body effect.
+    Promise.resolve().then(() => {
+      if (active) loadCatalog();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadCatalog]);
 
   // Topping dikelompokkan per harga, seperti panel "Harga topping" di Figma.
@@ -288,16 +295,18 @@ export default function AdminCatalogScreen() {
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>
-                  {products.length} menu minuman
+                  {products.length} {isAdminPusat ? "produk" : "menu"} minuman
                 </Text>
-                <PrimaryButton
-                  label="Tambah produk"
-                  onPress={() => {
-                    setError(null);
-                    setSuccessMsg(null);
-                    setShowAddProductModal(true);
-                  }}
-                />
+                {isWide ? (
+                  <PrimaryButton
+                    label="Tambah produk"
+                    onPress={() => {
+                      setError(null);
+                      setSuccessMsg(null);
+                      setShowAddProductModal(true);
+                    }}
+                  />
+                ) : null}
               </View>
 
               {products.length === 0 ? (
@@ -429,18 +438,57 @@ export default function AdminCatalogScreen() {
                   ))}
                 </View>
               )}
+
+              {!isWide ? (
+                <View style={styles.addProductRow}>
+                  <PrimaryButton
+                    label="Tambah produk"
+                    onPress={() => {
+                      setError(null);
+                      setSuccessMsg(null);
+                      setShowAddProductModal(true);
+                    }}
+                  />
+                </View>
+              ) : null}
             </View>
 
-            <View style={styles.footerBand}>
-              <Text style={styles.footerBandText}>
-                Semua topping berlaku untuk seluruh produk:{" "}
-                {catalog.addOns.length
-                  ? catalog.addOns.map((addOn) => addOn.name).join(" · ")
-                  : "belum ada topping terdaftar"}
-                . Harga add-on menunggu konfirmasi. Manager hanya mengatur
-                ketersediaan per outlet.
-              </Text>
-            </View>
+            {isAdminPusat ? (
+              // Figma 26:1019: kartu "Aturan master katalog" menggantikan bilah footer.
+              <View style={styles.ruleCard}>
+                <Text style={styles.ruleTitle}>Aturan master katalog</Text>
+                <Text style={styles.ruleText}>
+                  Owner Pusat mengelola nama produk, ukuran, dan harga. Manager hanya mengatur
+                  ketersediaan menu per outlet.
+                </Text>
+                <View style={styles.rulePill}>
+                  <Text style={styles.rulePillText}>
+                    {catalog.addOns.length
+                      ? `${catalog.addOns.length} TOPPING BERLAKU UNTUK SEMUA MENU`
+                      : "BELUM ADA TOPPING TERDAFTAR"}
+                  </Text>
+                </View>
+                <Text style={styles.ruleAddOns}>
+                  {catalog.addOns.length
+                    ? catalog.addOns.map((addOn) => addOn.name).join(" · ")
+                    : "Belum ada topping terdaftar."}
+                </Text>
+                <Text style={styles.ruleFootnote}>
+                  Harga add-on masih menunggu konfirmasi Seroo.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.footerBand}>
+                <Text style={styles.footerBandText}>
+                  Semua topping berlaku untuk seluruh produk:{" "}
+                  {catalog.addOns.length
+                    ? catalog.addOns.map((addOn) => addOn.name).join(" · ")
+                    : "belum ada topping terdaftar"}
+                  . Harga add-on menunggu konfirmasi. Manager hanya mengatur
+                  ketersediaan per outlet.
+                </Text>
+              </View>
+            )}
           </>
         )}
 
@@ -463,10 +511,11 @@ export default function AdminCatalogScreen() {
               <Text style={styles.fieldLabel}>Nama produk *</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Contoh: Kopi Tarik Pandan"
+                placeholder="Masukkan nama resmi produk"
                 value={prodName}
                 onChangeText={setProdName}
               />
+              <Text style={styles.fieldHint}>Nama mengikuti katalog resmi Seroo.</Text>
 
               <Text style={styles.fieldLabel}>Kategori</Text>
               <TextInput
@@ -475,6 +524,9 @@ export default function AdminCatalogScreen() {
                 value={prodCategory}
                 onChangeText={setProdCategory}
               />
+              <Text style={styles.fieldHint}>
+                Kategori digunakan untuk pengelompokan menu.
+              </Text>
 
               <Text style={styles.fieldLabel}>Deskripsi produk</Text>
               <TextInput
@@ -494,6 +546,7 @@ export default function AdminCatalogScreen() {
                 autoCorrect={false}
               />
 
+              <Text style={styles.sectionLabel}>Ukuran dan harga</Text>
               <View style={styles.priceRow}>
                 <View style={styles.priceCol}>
                   <Text style={styles.fieldLabel}>Harga Regular (Rp) *</Text>
@@ -616,10 +669,9 @@ export default function AdminCatalogScreen() {
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalBox}>
-              <Text style={styles.modalTitle}>Atur harga menu</Text>
+              <Text style={styles.modalTitle}>Atur harga dan varian</Text>
               <Text style={styles.modalSubtitle}>
-                Harga resmi ditetapkan Owner Pusat. Perubahan harga tidak mengubah
-                transaksi historis.
+                Harga mengikuti daftar menu resmi Seroo.
               </Text>
 
               <Text style={styles.sectionLabel}>Konfigurasi produk</Text>
@@ -668,11 +720,11 @@ export default function AdminCatalogScreen() {
 
               <View style={styles.snapshotBand}>
                 <Text style={styles.snapshotBandText}>
-                  Harga transaksi disimpan sesuai nilai saat transaksi dibuat.
+                  Harga akan menjadi snapshot pada transaksi.
                 </Text>
               </View>
 
-              <Text style={styles.sectionLabel}>Topping / add-ons</Text>
+              <Text style={styles.sectionLabel}>Harga topping</Text>
               <Text style={styles.ruleNote}>
                 Ketersediaan dan harga add-on masih menunggu konfirmasi.
               </Text>
@@ -683,7 +735,7 @@ export default function AdminCatalogScreen() {
 
               <View style={styles.modalActionCol}>
                 <PrimaryButton
-                  label={savingPrice ? "Menyimpan..." : "Simpan harga"}
+                  label={savingPrice ? "Menyimpan..." : "Simpan perubahan harga"}
                   disabled={savingPrice || !hasPriceChanges}
                   onPress={handleSavePrices}
                 />
@@ -815,6 +867,53 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.light.textSecondary,
   },
+  // Figma 26:1019 (HP owner pusat): tombol tambah di dalam kartu + kartu aturan.
+  addProductRow: { marginTop: spacing.sm },
+  ruleCard: {
+    backgroundColor: colors.light.surface,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  ruleTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 15,
+    color: colors.light.textPrimary,
+  },
+  ruleText: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 17,
+    color: colors.light.textSecondary,
+  },
+  rulePill: {
+    alignSelf: "flex-start",
+    height: 24,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: colors.light.surfaceMuted,
+    justifyContent: "center",
+  },
+  rulePillText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.maroon,
+  },
+  ruleAddOns: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textPrimary,
+  },
+  ruleFootnote: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    fontStyle: "italic",
+    color: colors.light.textSecondary,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -923,6 +1022,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.light.textPrimary,
     marginTop: spacing.xs,
+  },
+  // Figma 158:275: hint di bawah field form produk.
+  fieldHint: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+    marginTop: 4,
   },
   input: {
     borderWidth: 1,

@@ -9,6 +9,14 @@ export default function PrimaryButton({
   secondary = false,
   accessibilityLabel,
 }) {
+  // Figma 52:8 / 134:1389: disabled memakai latar soft + label Muted.
+  const isDisabled = disabled && !loading;
+  const labelStyle = isDisabled
+    ? styles.disabledLabel
+    : secondary
+      ? styles.secondaryLabel
+      : styles.primaryLabel;
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -18,27 +26,17 @@ export default function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         secondary ? styles.secondary : styles.primary,
-        (disabled || loading) && styles.disabled,
+        isDisabled && styles.disabled,
         pressed && !disabled && !loading && styles.pressed,
       ]}
     >
       <View style={styles.content}>
         {loading ? (
-          <Text
-            style={[
-              styles.label,
-              secondary ? styles.secondaryLabel : styles.primaryLabel,
-            ]}
-          >
+          <Text style={[styles.label, labelStyle]}>
             Memproses...
           </Text>
         ) : (
-          <Text
-            style={[
-              styles.label,
-              secondary ? styles.secondaryLabel : styles.primaryLabel,
-            ]}
-          >
+          <Text style={[styles.label, labelStyle]}>
             {label}
           </Text>
         )}
@@ -61,7 +59,7 @@ const styles = StyleSheet.create({
   },
   secondary: {
     backgroundColor: colors.light.surface,
-    borderColor: colors.light.border,
+    borderColor: colors.light.goldBorder,
   },
   content: {
     alignItems: "center",
@@ -79,7 +77,11 @@ const styles = StyleSheet.create({
     color: colors.light.textPrimary,
   },
   disabled: {
-    opacity: 0.55,
+    backgroundColor: colors.light.disabledSurface,
+    borderColor: colors.light.border,
+  },
+  disabledLabel: {
+    color: colors.light.textSecondary,
   },
   pressed: {
     opacity: 0.82,

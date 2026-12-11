@@ -27,11 +27,19 @@ export function normalizeCashFlow(payload) {
         day: row.day,
         orderCount: Number(row.orderCount || 0),
         totalSales: Number(row.totalSales || 0),
+        // Definisi backend: cash/qris/collected dihitung dari payment aktif
+        // (REFUNDED dikecualikan), refunded dilaporkan terpisah.
+        cashSalesAmount: Number(row.cashSalesAmount || 0),
+        qrisSalesAmount: Number(row.qrisSalesAmount || 0),
+        collectedSalesAmount: Number(row.collectedSalesAmount || 0),
+        refundedPaymentsAmount: Number(row.refundedPaymentsAmount || 0),
         totalExpenses: Number(row.totalExpenses || 0),
+        cashExpensesAmount: Number(row.cashExpensesAmount || 0),
+        bankTransferExpensesAmount: Number(row.bankTransferExpensesAmount || 0),
         netCash: Number(row.netCash || 0),
       }))
     : [];
-  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const sum = (key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
   const byMethod = Array.isArray(report.byMethod)
     ? report.byMethod.map((entry) => ({
         method: entry.method,
@@ -56,6 +64,15 @@ export function normalizeCashFlow(payload) {
       totalExpenses: toNumber(summary.totalExpensesAmount, sum('totalExpenses')),
       netCash: toNumber(summary.netCashAmount, sum('netCash')),
       orderCount: toNumber(summary.orderCount, rows.reduce((t, r) => t + r.orderCount, 0)),
+      cashSalesAmount: toNumber(summary.cashSalesAmount, sum('cashSalesAmount')),
+      qrisSalesAmount: toNumber(summary.qrisSalesAmount, sum('qrisSalesAmount')),
+      collectedSalesAmount: toNumber(summary.collectedSalesAmount, sum('collectedSalesAmount')),
+      refundedPaymentsAmount: toNumber(summary.refundedPaymentsAmount, sum('refundedPaymentsAmount')),
+      cashExpensesAmount: toNumber(summary.cashExpensesAmount, sum('cashExpensesAmount')),
+      bankTransferExpensesAmount: toNumber(
+        summary.bankTransferExpensesAmount,
+        sum('bankTransferExpensesAmount'),
+      ),
     },
   };
 }

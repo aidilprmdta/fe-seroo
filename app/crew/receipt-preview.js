@@ -1,6 +1,6 @@
 // CrewReceiptPreviewScreen — struk dari transaksi yang dipilih + cetak/bagikan
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, Share, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, Alert, Share, ActivityIndicator, Platform, TouchableOpacity } from 'react-native';
 import * as Print from 'expo-print';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -83,12 +83,13 @@ export default function CrewReceiptPreviewScreen() {
   const createdAt = receipt?.createdAt ?? null;
   const cashier = receipt?.cashierName ?? '-';
   const payments = Array.isArray(order?.payments) ? order.payments : [];
+  // Baris OrderPayment memakai field `paymentMethod` (bukan `method`).
   const paymentLines = payments.length
-    ? payments.map(
-        (payment) =>
-          `${paymentMethodLabel(payment.method)}: ${formatRupiah(payment.amount)}`,
-      )
-    : [`Pembayaran: ${paymentMethodLabel(order?.paymentMethod)}`];
+    ? payments.map((payment) => ({
+        label: paymentMethodLabel(payment.paymentMethod ?? payment.method),
+        value: formatRupiah(payment.amount),
+      }))
+    : [{ label: 'Pembayaran', value: paymentMethodLabel(order?.paymentMethod) }];
 
   // Baris add-on per item: "+ Jelly x1".
   const itemAddOnLines = (item) =>
@@ -112,7 +113,7 @@ export default function CrewReceiptPreviewScreen() {
       ]),
       '',
       `Subtotal: ${formatRupiah(subtotal)}`,
-      ...paymentLines,
+      ...paymentLines.map((line) => `${line.label}: ${line.value}`),
       `Total: ${formatRupiah(total)}`,
       '',
       'Terima kasih sudah berbelanja!',
@@ -161,12 +162,10 @@ export default function CrewReceiptPreviewScreen() {
       <table>
         <tr><td>Subtotal</td><td class="right">${formatRupiah(subtotal)}</td></tr>
         ${paymentLines
-          .map((line) => {
-            const [label, ...rest] = line.split(': ');
-            return `<tr><td>${escapeHtml(label)}</td><td class="right">${escapeHtml(
-              rest.join(': '),
-            )}</td></tr>`;
-          })
+          .map(
+            (line) =>
+              `<tr><td>${escapeHtml(line.label)}</td><td class="right">${escapeHtml(line.value)}</td></tr>`,
+          )
           .join('')}
         <tr><td><b>Total</b></td><td class="right"><b>${formatRupiah(total)}</b></td></tr>
       </table>
@@ -254,8 +253,10 @@ export default function CrewReceiptPreviewScreen() {
                 <Text style={styles.receiptDate}>
                   {createdAt ? createdAt.toLocaleString('id-ID') : '—'}
                 </Text>
-                <Text style={styles.receiptCashier}>Cashier: {cashier}</Text>
+                <Text style={styles.receiptCashier}>Kasir: {cashier}</Text>
               </View>
+
+              <View style={styles.receiptDivider} />
 
               {items.map((item, idx) => (
                 <View key={item.id || idx} style={styles.receiptItemRow}>
@@ -286,17 +287,12 @@ export default function CrewReceiptPreviewScreen() {
                 <Text style={styles.receiptTotalValue}>{formatRupiah(subtotal)}</Text>
               </View>
               <View style={styles.receiptDivider} />
-              {paymentLines.map((line, idx) => {
-                const [label, ...rest] = line.split(': ');
-                return (
-                  <View key={idx} style={styles.receiptTotalRow}>
-                    <Text style={styles.receiptTotalLabel}>{label}</Text>
-                    <Text style={styles.receiptTotalValue}>
-                      {rest.join(': ') || '—'}
-                    </Text>
-                  </View>
-                );
-              })}
+              {paymentLines.map((line, idx) => (
+                <View key={idx} style={styles.receiptTotalRow}>
+                  <Text style={styles.receiptTotalLabel}>{line.label}</Text>
+                  <Text style={styles.receiptTotalValue}>{line.value}</Text>
+                </View>
+              ))}
               <View style={styles.receiptTotalRow}>
                 <Text style={[styles.receiptTotalLabel, styles.receiptTotalLabelBold]}>Total</Text>
                 <Text style={[styles.receiptTotalValue, styles.receiptTotalValueBold]}>
@@ -313,23 +309,40 @@ export default function CrewReceiptPreviewScreen() {
             </Card>
 
             <View style={styles.buttonRow}>
-              <BaseButton
-                label="Cetak Struk"
-                onPress={handlePrint}
-                loading={printing}
-                disabled={printing}
-                fullWidth
-                size="lg"
-                style={styles.actionButton}
-              />
-              <BaseButton
-                label="Bagikan Struk"
-                onPress={handleShare}
-                fullWidth
-                size="lg"
-                style={styles.actionButton}
-              />
+              <View style={styles.actionButton}>
+                <BaseButton
+                  label="Cetak Struk"
+                  onPress={handlePrint}
+                  loading={printing}
+                  disabled={printing}
+                  fullWidth
+                  size="lg"
+                />
+              </View>
+              <View style={styles.actionButton}>
+                <BaseButton
+                  label="Bagikan Struk"
+                  onPress={handleShare}
+                  variant="secondary"
+                  fullWidth
+                  size="lg"
+                />
+              </View>
             </View>
+
+            {/* Figma "26 · Preview struk": "Back to transaction detail". */}
+            <TouchableOpacity
+              style={styles.backLink}
+              onPress={() =>
+                router.replace({
+                  pathname: '/crew/transaction-detail',
+                  params: { orderId: order.id },
+                })
+              }
+              accessibilityRole="button"
+            >
+              <Text style={styles.backLinkText}>← Kembali ke detail transaksi</Text>
+            </TouchableOpacity>
           </>
         )}
       </View>
@@ -347,6 +360,10 @@ const styles = StyleSheet.create({
     color: colors.light.textSecondary,
   },
   receiptCard: {
+    // Figma "26 · Preview struk": kertas struk 620x540, bukan melebar penuh.
+    width: '100%',
+    maxWidth: 620,
+    alignSelf: 'center',
     padding: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.light.surface,
@@ -457,11 +474,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   buttonRow: {
+    // Figma: dua tombol 190x46 berdampingan, terpusat di bawah kertas struk.
     flexDirection: 'row',
-    gap: spacing.sm,
+    justifyContent: 'center',
+    gap: spacing.md,
   },
-  actionButton: {
-    flex: 1,
-    backgroundColor: colors.light.primary,
+  actionButton: { width: 190 },
+  backLink: { alignSelf: 'center', paddingVertical: spacing.sm },
+  backLinkText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 11,
+    color: colors.light.primary,
   },
 });

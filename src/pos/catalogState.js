@@ -59,3 +59,26 @@ export function parseCatalogResponse(response, expectedOutletId) {
     addOns,
   };
 }
+
+export function filterProducts(products, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return products;
+  return products.filter((product) =>
+    [product.name, product.category]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(needle)),
+  );
+}
+
+// Ringkasan harga varian untuk tile katalog: "Regular 10K · Large 12K".
+export function formatVariantSummary(variants) {
+  return (Array.isArray(variants) ? variants : [])
+    .map((variant) => `${variant.name} ${shortPrice(variant.price)}`)
+    .join(' · ');
+}
+
+function shortPrice(value) {
+  const price = Number(value) || 0;
+  if (price >= 1000 && price % 1000 === 0) return `${price / 1000}K`;
+  return price.toLocaleString('id-ID');
+}

@@ -48,7 +48,7 @@ export default function SplashIntro({ onFinish }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, overflow: 'hidden', backgroundColor: '#480808', alignItems: 'center' },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, overflow: 'hidden', backgroundColor: colors.light.maroon, alignItems: 'center' },
   topField: { position: 'absolute', width: 310, height: 310, right: -175, top: -165 },
   bottomField: { position: 'absolute', width: 300, height: 300, left: -175, bottom: -121 },
   wordmarkWrap: { position: 'absolute', top: '41.47%', width: '51.28%', aspectRatio: 200 / 68 },

@@ -1,6 +1,6 @@
 // CrewPOSScreen — POS lengkap: katalog + add-on + keranjang + pembayaran + kirim order
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert, AppState, Image } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert, AppState, Image, useWindowDimensions } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
@@ -16,13 +16,12 @@ import Notice from '../../src/components/Notice';
 import EmptyState from '../../src/components/EmptyState';
 import AppShell from '../../src/components/AppShell';
 import OfflineBanner from '../../src/components/OfflineBanner';
-import Card from '../../src/components/Card';
 import Modal from '../../src/components/Modal';
 import { posOutbox } from '../../src/pos/nativeOutbox';
 import { createPosSyncService } from '../../src/pos/syncService';
 import { migrateJsonQueueToSqlite } from '../../src/pos/migration';
 import { createNetworkMonitor } from '../../src/pos/networkMonitor';
-import { parseCatalogResponse } from '../../src/pos/catalogState';
+import { parseCatalogResponse, filterProducts, formatVariantSummary } from '../../src/pos/catalogState';
 
 function formatRupiah(value) {
   if (!value) return '0';
@@ -46,6 +45,16 @@ function cartKey(variantId, addOns) {
   return `${variantId}:${ids}`;
 }
 
+// Keputusan Pra-UAT 12: antrean offline > 24 jam menahan transaksi baru.
+async function blockIfQueueStale({ posOutbox, ownerUserId, outletId, setOrderError }) {
+  const { stale } = await posOutbox.isQueueStale({ ownerUserId, outletId });
+  if (!stale) return false;
+  setOrderError(
+    'Antrean transaksi offline sudah lebih dari 24 jam. Sinkronkan transaksi lama sebelum membuat pesanan baru.',
+  );
+  return true;
+}
+
 export default function CrewPOSScreen() {
   const { user, selection, apiRequest } = useAuth();
   const router = useRouter();
@@ -53,6 +62,10 @@ export default function CrewPOSScreen() {
   const outletId = selection?.activeOutletId;
   const activeOutletName =
     user?.memberships?.find((m) => m.outletId === outletId)?.outletName || outletId || 'Outlet';
+  const activeRole =
+    selection?.activeRole ||
+    user?.memberships?.find((m) => m.outletId === outletId)?.role;
+  const isManager = activeRole === 'MANAGER';
   const [view, setView] = useState('catalog');
   const [online, setOnline] = useState(true);
 
@@ -79,6 +92,12 @@ export default function CrewPOSScreen() {
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [reviewItems, setReviewItems] = useState([]);
   const [selectedReviewOrder, setSelectedReviewOrder] = useState(null);
+  const [reviewNote, setReviewNote] = useState('');
+  const [resolvingReview, setResolvingReview] = useState(false);
+  const [search, setSearch] = useState('');
+  const [optionsProduct, setOptionsProduct] = useState(null);
+  const [optionsVariantId, setOptionsVariantId] = useState(null);
+  const [optionsQuantity, setOptionsQuantity] = useState(1);
 
   const loadCatalog = useCallback(async ({ isRefresh = false } = {}) => {
     if (!outletId) {
@@ -131,6 +150,10 @@ export default function CrewPOSScreen() {
   }, [loadCatalog]);
 
   const activeCatalog = catalogData?.outletId === outletId ? catalogData : null;
+  const { width } = useWindowDimensions();
+  // Figma memakai split layout katalog + keranjang pada tablet (>=1024 dp).
+  const wide = width >= 1024;
+  const filteredProducts = filterProducts(activeCatalog?.products ?? [], search);
 
   const isOnline = useCallback(async () => {
     try {
@@ -192,6 +215,46 @@ export default function CrewPOSScreen() {
     }
   }, [ownerUserId, outletId]);
 
+  // Keputusan Pra-UAT 10: ulangi sinkron setelah penyebab penolakan diperbaiki.
+  const handleRetryReview = useCallback(async () => {
+    const record = selectedReviewOrder;
+    if (!record) return;
+    try {
+      await posOutbox.retryNow({
+        clientTransactionId: record.clientTransactionId,
+        ownerUserId,
+        outletId,
+      });
+      setReviewModalVisible(false);
+      await refreshQueueSummary();
+      await syncQueue(true);
+    } catch (err) {
+      setOrderError(err?.message || 'Gagal menyinkronkan ulang transaksi.');
+    }
+  }, [selectedReviewOrder, ownerUserId, outletId, refreshQueueSummary, syncQueue]);
+
+  // Keputusan Pra-UAT 11: tutup kasus dengan catatan audit, data tidak dihapus.
+  const handleResolveReview = useCallback(async () => {
+    const record = selectedReviewOrder;
+    if (!record) return;
+    setResolvingReview(true);
+    try {
+      await posOutbox.resolveManually({
+        clientTransactionId: record.clientTransactionId,
+        ownerUserId,
+        outletId,
+        note: reviewNote,
+      });
+      setReviewModalVisible(false);
+      setReviewNote('');
+      await refreshQueueSummary();
+    } catch (err) {
+      setOrderError(err?.message || 'Gagal menandai transaksi selesai.');
+    } finally {
+      setResolvingReview(false);
+    }
+  }, [selectedReviewOrder, ownerUserId, outletId, reviewNote, refreshQueueSummary]);
+
   // Migrasi satu kali dari antrean JSON lama ke SQLite
   useEffect(() => {
     if (ownerUserId && outletId) {
@@ -248,24 +311,43 @@ export default function CrewPOSScreen() {
     );
   }, []);
 
-  const addToCart = useCallback((product, variant) => {
-    if (product?.isAvailable === false || variant?.isActive === false) {
-      return;
-    }
+  const openOptions = useCallback((product) => {
+    setOptionsProduct(product);
+    setOptionsVariantId(product?.variants?.[0]?.id ?? null);
+    setOptionsQuantity(1);
+    setSelectedAddOns([]);
+    setOrderError(null);
+  }, []);
+
+  const closeOptions = useCallback(() => {
+    setOptionsProduct(null);
+    setSelectedAddOns([]);
+  }, []);
+
+  const optionsVariant =
+    optionsProduct?.variants?.find((variant) => variant.id === optionsVariantId) ?? null;
+  const optionsUnitPrice =
+    Number(optionsVariant?.price || 0) +
+    selectedAddOns.reduce((sum, addOn) => sum + (Number(addOn.price) || 0), 0);
+  const optionsTotal = optionsUnitPrice * optionsQuantity;
+
+  const addOptionsToCart = useCallback(() => {
+    if (!optionsProduct || !optionsVariant) return;
     const addOns = selectedAddOns;
-    const key = cartKey(variant.id, addOns);
+    const key = cartKey(optionsVariant.id, addOns);
+    const quantity = Math.max(1, optionsQuantity);
     setCart((prev) => {
       const existing = prev.find((item) => item.key === key);
       if (existing) {
         return prev.map((item) =>
-          item.key === key ? { ...item, quantity: item.quantity + 1 } : item,
+          item.key === key ? { ...item, quantity: item.quantity + quantity } : item,
         );
       }
-      return [...prev, { key, product, variant, addOns, quantity: 1 }];
+      return [...prev, { key, product: optionsProduct, variant: optionsVariant, addOns, quantity }];
     });
-    setSelectedAddOns([]);
+    closeOptions();
     setOrderError(null);
-  }, [selectedAddOns]);
+  }, [optionsProduct, optionsVariant, optionsQuantity, selectedAddOns, closeOptions]);
 
   const removeFromCart = useCallback((key) => {
     setCart((prev) => prev.filter((item) => item.key !== key));
@@ -283,11 +365,12 @@ export default function CrewPOSScreen() {
     );
   }, []);
 
-  const subtotal = cart.reduce((sum, item) => {
-    const variantPrice = Number(item.variant.price || 0);
-    const addOnsPrice = item.addOns.reduce((a, b) => a + (Number(b.price) || 0), 0);
-    return sum + (variantPrice + addOnsPrice) * item.quantity;
-  }, 0);
+  const lineTotal = (item) =>
+    (Number(item.variant?.price || 0) +
+      item.addOns.reduce((sum, addOn) => sum + (Number(addOn.price) || 0), 0)) *
+    item.quantity;
+
+  const subtotal = cart.reduce((sum, item) => sum + lineTotal(item), 0);
 
   const total = subtotal;
   const paid = Number(paidAmount) || 0;
@@ -369,6 +452,8 @@ export default function CrewPOSScreen() {
         return;
       }
 
+      if (await blockIfQueueStale({ posOutbox, ownerUserId, outletId, setOrderError })) return;
+
       try {
         await posOutbox.enqueue({
           ownerUserId,
@@ -421,6 +506,7 @@ export default function CrewPOSScreen() {
         err?.status === 0
       ) {
         if (paymentMethod === 'CASH') {
+          if (await blockIfQueueStale({ posOutbox, ownerUserId, outletId, setOrderError })) return;
           try {
             await posOutbox.enqueue({
               ownerUserId,
@@ -520,56 +606,95 @@ export default function CrewPOSScreen() {
       {orderError && <Notice message={orderError} type="error" />}
 
       {view === 'checkout' ? (
-        <View style={styles.checkoutWrapper}>
+        <View style={[styles.checkoutWrapper, wide && styles.checkoutWrapperWide]}>
           <View style={styles.checkoutSummary}>
-            <Text style={styles.checkoutSectionTitle}>Ringkasan pesanan</Text>
-            <View style={styles.unpaidBadge}>
-              <Text style={styles.unpaidBadgeText}>BELUM DIBAYAR</Text>
+            <Text style={styles.panelTitle}>Ringkasan pesanan</Text>
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>BELUM DIBAYAR</Text>
             </View>
+            <View style={styles.panelDivider} />
             {cart.map((item) => (
-              <View key={item.key} style={styles.checkoutItem}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.checkoutItemName}>{item.product.name}</Text>
-                  <Text style={styles.checkoutItemVariant}>
+              <View key={item.key} style={styles.summaryItemRow}>
+                <View style={styles.summaryItemMain}>
+                  <Text style={styles.summaryItemName}>{item.product.name}</Text>
+                  <Text style={styles.summaryItemDetail}>
                     {item.variant.name} · {item.quantity} cup
+                    {item.addOns.length > 0
+                      ? ` · ${item.addOns.map((a) => a.name).join(', ')}`
+                      : ''}
                   </Text>
                 </View>
-                <Text style={styles.checkoutItemPrice}>
-                  Rp {formatRupiah(item.variant.price)}
+                <Text style={styles.summaryItemPrice}>
+                  Rp {formatRupiah(lineTotal(item))}
                 </Text>
               </View>
             ))}
-            <View style={styles.checkoutDivider} />
-            <View style={styles.checkoutTotalRow}>
-              <Text style={styles.checkoutTotalLabel}>TOTAL</Text>
-              <Text style={styles.checkoutTotalValue}>Rp {formatRupiah(total)}</Text>
+            <View style={styles.panelDivider} />
+            <View style={styles.totalPanel}>
+              <Text style={styles.totalPanelLabel}>Total pesanan</Text>
+              <Text style={styles.totalPanelValue}>Rp {formatRupiah(total)}</Text>
             </View>
+            <Text style={styles.panelNote}>
+              Semua item harus siap sebelum dibayar dan diserahkan.
+            </Text>
+            <TouchableOpacity onPress={() => setView('catalog')}>
+              <Text style={styles.backLink}>← Kembali ke katalog</Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.checkoutPaymentCard}>
-            <Text style={styles.checkoutSectionTitle}>Alokasi pembayaran</Text>
-            <Text style={styles.checkoutHint}>
-              Pilih Tunai, QRIS, atau gabungkan keduanya.
+            <Text style={styles.panelTitle}>
+              {wide ? 'Metode pembayaran' : 'Alokasi pembayaran'}
             </Text>
+            <Text style={styles.panelNote}>Pilih Tunai, QRIS, atau gabungkan keduanya.</Text>
 
-            <View style={styles.checkoutMethodRow}>
+            <View style={[styles.methodRow, !wide && styles.methodRowPhone]}>
               {[
-                { key: 'CASH', label: 'Tunai', desc: 'Bisa digabung' },
-                { key: 'QRIS', label: 'QRIS', desc: 'Verifikasi manual' },
-                { key: 'SPLIT', label: 'Gabungan', desc: 'Tunai + QRIS' },
-              ].map((method) => (
-                <TouchableOpacity
-                  key={method.key}
-                  style={[styles.checkoutMethod, paymentMethod === method.key && styles.checkoutMethodActive]}
-                  onPress={() => changePaymentMethod(method.key)}
-                >
-                  <Text style={styles.checkoutMethodTitle}>{method.label}</Text>
-                  <Text style={styles.checkoutMethodDesc}>{method.desc}</Text>
-                  <Text style={[styles.checkoutMethodPilih, paymentMethod === method.key && styles.checkoutMethodPilihActive]}>
-                    PILIH
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                { key: 'CASH', label: 'Tunai', desc: 'Bisa digabung', icon: 'cash-outline' },
+                { key: 'QRIS', label: 'QRIS', desc: 'Verifikasi manual', icon: 'qr-code-outline' },
+                { key: 'SPLIT', label: 'Gabungan', desc: 'Tunai + QRIS', icon: 'git-compare-outline' },
+              ].map((method) => {
+                const active = paymentMethod === method.key;
+                return (
+                  <TouchableOpacity
+                    key={method.key}
+                    style={[
+                      styles.methodCard,
+                      !wide && styles.methodCardPhone,
+                      active && styles.methodCardActive,
+                    ]}
+                    onPress={() => changePaymentMethod(method.key)}
+                  >
+                    {wide ? (
+                      <View style={[styles.methodIcon, active && styles.methodIconActive]}>
+                        <Icon
+                          name={method.icon}
+                          size={17}
+                          color={active ? colors.light.primary : colors.light.textSecondary}
+                        />
+                      </View>
+                    ) : null}
+                    <Text style={styles.methodName}>{method.label}</Text>
+                    <Text style={styles.methodDesc}>{method.desc}</Text>
+                    <View
+                      style={[
+                        styles.methodPick,
+                        !wide && styles.methodPickPhone,
+                        active && styles.methodPickActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.methodPickText,
+                          active && styles.methodPickTextActive,
+                        ]}
+                      >
+                        {active ? 'DIPILIH' : 'PILIH'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {paymentMethod !== 'QRIS' ? (
@@ -615,76 +740,33 @@ export default function CrewPOSScreen() {
               loading={submitting}
               disabled={submitting}
             />
-
-            <TouchableOpacity onPress={() => setView('catalog')}>
-              <Text style={styles.backToCatalog}>← Kembali ke katalog</Text>
-            </TouchableOpacity>
           </View>
         </View>
       ) : (
       <>
-      <View style={styles.paymentRow}>
-        {['CASH', 'QRIS', 'SPLIT'].map((method) => (
-          <TouchableOpacity
-            key={method}
-            style={[styles.paymentMethod, paymentMethod === method && styles.paymentMethodActive]}
-            onPress={() => changePaymentMethod(method)}
-          >
-            <Text style={[
-              styles.paymentMethodText,
-              paymentMethod === method && styles.paymentMethodTextActive,
-            ]}>
-              <Icon name={method === 'CASH' ? 'cash-outline' : method === 'QRIS' ? 'phone-portrait-outline' : 'people-outline'} size={14} /> {method}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {cart.length > 0 ? (
-        <View style={styles.cartSummary}>
-          <Text style={styles.cartLabel}>Keranjang ({cart.length} item)</Text>
-          {cart.map((item) => (
-            <View key={item.key} style={styles.cartItem}>
-              <View style={styles.cartItemInfo}>
-                <Text style={styles.cartItemName}>{item.product.name}</Text>
-                <Text style={styles.cartItemVariant}>
-                  {item.variant.name} — Rp {formatRupiah(item.variant.price)}
-                </Text>
-                {item.addOns.length > 0 && (
-                  <Text style={styles.cartAddOns}>
-                    Add-On: {item.addOns.map((a) => a.name).join(', ')}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.cartItemQty}>
-                <TouchableOpacity style={styles.qtyBtn} onPress={() => updateQuantity(item.key, -1)}>
-                  <Text style={styles.qtyBtnText}>−</Text>
-                </TouchableOpacity>
-                <Text style={styles.qtyText}>{item.quantity}</Text>
-                <TouchableOpacity style={styles.qtyBtn} onPress={() => updateQuantity(item.key, 1)}>
-                  <Text style={styles.qtyBtnText}>+</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.removeBtn} onPress={() => removeFromCart(item.key)}>
-                  <Text style={styles.removeBtnText}>×</Text>
-                </TouchableOpacity>
-              </View>
+      <View style={[styles.catalogRow, !wide && styles.catalogRowStacked]}>
+        <View style={styles.catalogColumn}>
+          <View style={styles.sourceTabs}>
+            <View style={[styles.sourceTab, styles.sourceTabActive]}>
+              <Text style={[styles.sourceTabText, styles.sourceTabTextActive]}>Langsung</Text>
             </View>
-          ))}
-          <View style={styles.cartTotal}>
-            <Text style={styles.cartTotalLabel}>Total</Text>
-            <Text style={styles.cartTotalValue}>Rp {formatRupiah(total)}</Text>
+            <TouchableOpacity style={styles.sourceTab} onPress={() => router.push('/crew/shopee-food')}>
+              <Text style={styles.sourceTabText}>ShopeeFood</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.checkoutAction} onPress={() => setView('checkout')}>
-            <Text style={styles.checkoutActionText}>Lanjutkan →</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <EmptyState
-          icon={<Icon name="cart-outline" size={40} />}
-          title="Keranjang kosong"
-          subtitle="Pilih menu dari katalog untuk memulai pesanan."
-        />
-      )}
+
+          <Input
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Cari nama minuman atau kategori"
+          />
+
+          <View style={styles.catalogHeaderRow}>
+            <Text style={styles.sectionTitle}>{filteredProducts.length} menu minuman aktif</Text>
+            <Text style={styles.sectionNote}>
+              {activeCatalog?.products?.length ?? 0} produk tersedia
+            </Text>
+          </View>
 
       {catalogError ? (
         <View style={styles.catalogStateBox}>
@@ -710,98 +792,248 @@ export default function CrewPOSScreen() {
             />
           )}
         />
+      ) : filteredProducts.length === 0 ? (
+        <EmptyState
+          icon={<Icon name="search-outline" size={36} />}
+          title="Menu tidak ditemukan"
+          subtitle={`Tidak ada menu yang cocok dengan "${search.trim()}".`}
+          action={(
+            <BaseButton
+              label="Hapus pencarian"
+              onPress={() => setSearch('')}
+              variant="outline"
+              size="md"
+            />
+          )}
+        />
       ) : (
-        <View style={styles.productGrid}>
-          {activeCatalog.products.map((product) => (
-            <Card key={product.id} style={styles.productCard}>
-              {product.imageUrl ? (
-                <Image
-                  source={{ uri: product.imageUrl }}
-                  style={styles.posProductImage}
-                  resizeMode="cover"
-                />
-              ) : null}
-              <Text style={styles.productTitle}>{product.name}</Text>
-              {product.variants?.map((variant) => (
-                <TouchableOpacity
-                  key={variant.id}
-                  style={styles.variantRow}
-                  disabled={product.isAvailable === false || variant.isActive === false}
-                  onPress={() => addToCart(product, variant)}
-                >
-                  <Text style={styles.variantName}>{variant.name}</Text>
-                  <Text style={styles.variantPrice}>Rp {formatRupiah(variant.price)}</Text>
-                  <Text style={styles.pilihBadge}>PILIH</Text>
-                </TouchableOpacity>
-              ))}
-            </Card>
+        <View style={[styles.productGrid, !wide && styles.productGridPhone]}>
+          {filteredProducts.map((product) => (
+            <TouchableOpacity
+              key={product.id}
+              style={[styles.productTile, !wide && styles.productCard]}
+              disabled={product.isAvailable === false}
+              onPress={() => openOptions(product)}
+              accessibilityRole="button"
+              accessibilityLabel={`Atur pesanan ${product.name}`}
+            >
+              <View style={[styles.productThumb, !wide && styles.productCardThumb]}>
+                {product.imageUrl ? (
+                  <Image
+                    source={{ uri: product.imageUrl }}
+                    style={styles.productThumbImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Icon name="cafe-outline" size={22} color={colors.light.textSecondary} />
+                )}
+              </View>
+              <View style={[styles.productTileMain, !wide && styles.productCardMain]}>
+                <Text style={styles.productTileName} numberOfLines={1}>
+                  {product.name}
+                </Text>
+                <Text style={styles.productTileVariants} numberOfLines={1}>
+                  {formatVariantSummary(product.variants)}
+                </Text>
+                {wide && product.category ? (
+                  <View style={styles.categoryPill}>
+                    <Text style={styles.categoryPillText}>{product.category}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={[styles.pilihPill, !wide && styles.productCardPilih]}>
+                <Text style={styles.pilihPillText}>PILIH</Text>
+              </View>
+            </TouchableOpacity>
           ))}
         </View>
       )}
 
-      {!catalogError && activeCatalog?.addOns?.length > 0 && (
-        <Card style={styles.addOnsCard}>
-          <Text style={styles.addOnsTitle}>Topping / Add-On</Text>
-          <Text style={styles.addOnsHint}>
-            Pilih topping, lalu ketuk varian minuman untuk menambah pesanan.
-          </Text>
-          {activeCatalog.addOns.map((a) => {
-            const selected = selectedAddOns.some((s) => s.id === a.id);
-            return (
-              <TouchableOpacity
-                key={a.id}
-                style={[styles.addOnRow, selected && styles.addOnRowSelected]}
-                onPress={() => toggleAddOn(a)}
-              >
-                <Text style={[styles.addOnName, selected && styles.addOnNameSelected]}>
-                  {selected ? <Icon name="checkmark-outline" size={12} /> : null}{a.name}
-                </Text>
-                <Text style={styles.addOnPrice}>Rp {formatRupiah(a.price)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </Card>
-      )}
-
-      {cart.length > 0 && (
-        <View style={styles.paymentSummary}>
-          <Text style={styles.paymentLabel}>
-            {paymentMethod === 'SPLIT' ? 'Nominal CASH (sisanya QRIS)' : 'Uang bayar'}
-          </Text>
-          <Input
-            value={paidAmount}
-            onChangeText={setPaidAmount}
-            placeholder={paymentMethod === 'SPLIT' ? 'Nominal CASH' : 'Uang bayar'}
-            keyboardType="numeric"
-          />
-          <View style={styles.paymentSummaryRow}>
-            <Text style={styles.paymentSummaryLabel}>Total</Text>
-            <Text style={styles.paymentSummaryValue}>Rp {formatRupiah(total)}</Text>
-          </View>
-          <View style={styles.paymentSummaryRow}>
-            <Text style={styles.paymentSummaryLabel}>
-              {paymentMethod === 'SPLIT' ? 'Sisa QRIS' : 'Kembali'}
-            </Text>
-            <Text style={styles.paymentSummaryValue}>
-              Rp {formatRupiah(paymentMethod === 'SPLIT' ? Math.max(0, total - paid) : change)}
-            </Text>
-          </View>
-          <BaseButton
-            label="Selesaikan Pesanan"
-            onPress={handleSubmit}
-            fullWidth
-            size="lg"
-            loading={submitting}
-            disabled={submitting}
-          />
         </View>
-      )}
+
+        <View style={[styles.cartPanel, !wide && styles.cartPanelStacked]}>
+          <Text style={styles.panelTitle}>Keranjang</Text>
+          <View style={styles.statusPill}>
+            <Text style={styles.statusPillText}>PESANAN BARU</Text>
+          </View>
+          <View style={styles.panelDivider} />
+          {cart.length === 0 ? (
+            <View style={styles.cartEmpty}>
+              <Icon name="cart-outline" size={28} color={colors.light.textSecondary} />
+              <Text style={styles.cartEmptyTitle}>Keranjang kosong</Text>
+              <Text style={styles.cartEmptyNote}>
+                Pilih menu dari katalog untuk memulai pesanan.
+              </Text>
+            </View>
+          ) : (
+            <>
+              {cart.map((item) => (
+                <View key={item.key} style={styles.cartLine}>
+                  <View style={styles.cartLineMain}>
+                    <Text style={styles.cartLineName}>{item.product.name}</Text>
+                    <Text style={styles.cartLineDetail}>
+                      {item.variant.name} · {item.quantity} cup
+                      {item.addOns.length > 0
+                        ? ` · ${item.addOns.map((a) => a.name).join(', ')}`
+                        : ''}
+                    </Text>
+                    <View style={styles.cartQtyRow}>
+                      <TouchableOpacity
+                        style={styles.qtyBtn}
+                        onPress={() => updateQuantity(item.key, -1)}
+                        accessibilityLabel={`Kurangi ${item.product.name}`}
+                      >
+                        <Text style={styles.qtyBtnText}>−</Text>
+                      </TouchableOpacity>
+                      <Text style={styles.qtyText}>{item.quantity}</Text>
+                      <TouchableOpacity
+                        style={styles.qtyBtn}
+                        onPress={() => updateQuantity(item.key, 1)}
+                        accessibilityLabel={`Tambah ${item.product.name}`}
+                      >
+                        <Text style={styles.qtyBtnText}>+</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.removeBtn}
+                        onPress={() => removeFromCart(item.key)}
+                        accessibilityLabel={`Hapus ${item.product.name} dari keranjang`}
+                      >
+                        <Text style={styles.removeBtnText}>×</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <Text style={styles.cartLinePrice}>Rp {formatRupiah(lineTotal(item))}</Text>
+                </View>
+              ))}
+              <View style={styles.totalPanel}>
+                <Text style={styles.totalPanelLabel}>Total</Text>
+                <Text style={styles.totalPanelValue}>Rp {formatRupiah(total)}</Text>
+              </View>
+              <Text style={styles.panelNote}>
+                Semua item aktif harus siap sebelum pembayaran dan penyerahan.
+              </Text>
+              <BaseButton
+                label="Periksa pesanan"
+                onPress={() => setView('checkout')}
+                fullWidth
+                size="lg"
+              />
+            </>
+          )}
+        </View>
+      </View>
       </>
       )}
       </View>
 
 
-      {/* Modal Detail Pesanan Needs Review */}
+      {/* Modal Opsi produk & tambahan — Figma "08 · Crew · Opsi produk & tambahan" */}
+      <Modal
+        visible={Boolean(optionsProduct)}
+        onClose={closeOptions}
+        title="Atur pesanan"
+        subtitle="Pilih ukuran, jumlah, dan tambahan yang aktif."
+        footer={
+          <BaseButton
+            label={`Tambahkan ke keranjang · Rp ${formatRupiah(optionsTotal)}`}
+            onPress={addOptionsToCart}
+            disabled={!optionsVariant}
+            fullWidth
+            size="lg"
+          />
+        }
+      >
+        <ScrollView style={styles.modalScroll}>
+          <View style={styles.optionsHeader}>
+            <View style={styles.optionsPhoto}>
+              {optionsProduct?.imageUrl ? (
+                <Image
+                  source={{ uri: optionsProduct.imageUrl }}
+                  style={styles.productThumbImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Icon name="cafe-outline" size={28} color={colors.light.textSecondary} />
+              )}
+            </View>
+            <View style={styles.optionsHeaderMain}>
+              {optionsProduct?.category ? (
+                <Text style={styles.optionsEyebrow}>{optionsProduct.category}</Text>
+              ) : null}
+              <Text style={styles.optionsName}>{optionsProduct?.name}</Text>
+              <Text style={styles.optionsPriceNote}>
+                Rp {formatRupiah(optionsUnitPrice)} per cup
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.optionsSectionTitle}>Ukuran</Text>
+          <View style={styles.optionsSizeRow}>
+            {(optionsProduct?.variants ?? []).map((variant) => {
+              const active = variant.id === optionsVariantId;
+              return (
+                <TouchableOpacity
+                  key={variant.id}
+                  style={[styles.optionsSize, active && styles.optionsSizeActive]}
+                  onPress={() => setOptionsVariantId(variant.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.optionsSizeName, active && styles.optionsSizeNameActive]}>
+                    {variant.name}
+                  </Text>
+                  <Text style={styles.optionsSizePrice}>Rp {formatRupiah(variant.price)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.optionsSectionTitle}>Jumlah</Text>
+          <View style={styles.optionsStepper}>
+            <TouchableOpacity
+              style={styles.optionsStepBtn}
+              onPress={() => setOptionsQuantity((prev) => Math.max(1, prev - 1))}
+              accessibilityLabel="Kurangi jumlah"
+            >
+              <Text style={styles.optionsStepText}>−</Text>
+            </TouchableOpacity>
+            <Text style={styles.optionsQuantity}>{optionsQuantity}</Text>
+            <TouchableOpacity
+              style={styles.optionsStepBtn}
+              onPress={() => setOptionsQuantity((prev) => prev + 1)}
+              accessibilityLabel="Tambah jumlah"
+            >
+              <Text style={styles.optionsStepText}>+</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.optionsSectionTitle}>Topping / tambahan</Text>
+          <Text style={styles.optionsHint}>
+            Opsional. Tambahan dihitung per cup dan dikirim sebagai snapshot harga ke server.
+          </Text>
+          <View style={styles.optionsAddOnGrid}>
+            {(activeCatalog?.addOns ?? []).map((addOn) => {
+              const selected = selectedAddOns.some((item) => item.id === addOn.id);
+              return (
+                <TouchableOpacity
+                  key={addOn.id}
+                  style={[styles.optionsAddOn, selected && styles.optionsAddOnActive]}
+                  onPress={() => toggleAddOn(addOn)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={styles.optionsAddOnName}>{addOn.name}</Text>
+                  <Text style={styles.optionsAddOnPrice}>
+                    {selected ? '✓ ' : '+ '}Rp {formatRupiah(addOn.price)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </Modal>
+
+
       <Modal
         visible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
@@ -898,6 +1130,30 @@ export default function CrewPOSScreen() {
                 </View>
               ))}
 
+              {isManager ? (
+                <View style={styles.reviewManagerActions}>
+                  <Input
+                    label="Catatan penyelesaian (min. 5 karakter)"
+                    value={reviewNote}
+                    onChangeText={setReviewNote}
+                    placeholder="Contoh: menu diaktifkan ulang lalu disinkronkan"
+                  />
+                  <BaseButton
+                    label="Sinkron ulang"
+                    variant="secondary"
+                    onPress={handleRetryReview}
+                    fullWidth
+                  />
+                  <BaseButton
+                    label="Tandai selesai manual"
+                    onPress={handleResolveReview}
+                    loading={resolvingReview}
+                    disabled={reviewNote.trim().length < 5}
+                    fullWidth
+                  />
+                </View>
+              ) : null}
+
               <View style={styles.reviewNoticeFoot}>
                 <Text style={styles.reviewNoticeFootText}>
                   Sesuai standar keamanan Seroo, pesanan ini tidak dihapus dan tidak dikirim otomatis tanpa verifikasi.
@@ -921,84 +1177,432 @@ const styles = StyleSheet.create({
   header: { gap: spacing.sm, justifyContent: 'center' },
   title: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.xxl, color: colors.light.textPrimary },
   subtitle: { ...typography.fontFamily.regular, fontSize: typography.sizes.base, color: colors.light.textSecondary },
-  paymentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  paymentMethod: { flex: 1, minWidth: 96, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.light.border, backgroundColor: colors.light.surface },
-  paymentMethodActive: { backgroundColor: colors.light.primary, borderColor: colors.light.primary },
-  paymentMethodText: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.textSecondary },
-  paymentMethodTextActive: { color: colors.light.onPrimary },
-  cartSummary: { gap: spacing.md },
-  cartLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.textSecondary },
-  cartItem: { flexDirection: 'row', gap: spacing.md, padding: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.light.border },
-  cartItemInfo: { flex: 1, gap: spacing.xs },
-  cartItemName: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.base, color: colors.light.textPrimary },
-  cartItemVariant: { ...typography.fontFamily.regular, fontSize: typography.sizes.sm, color: colors.light.textSecondary },
-  cartAddOns: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.primary },
-  cartItemQty: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Split layout Figma "02 · Crew · POS Katalog": katalog kiri, keranjang kanan 390.
+  catalogRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  catalogRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  catalogColumn: { flex: 1, gap: spacing.md, maxWidth: 560, alignSelf: 'stretch' },
+  sourceTabs: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+    alignSelf: 'flex-start',
+  },
+  sourceTab: {
+    minWidth: 110,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+  },
+  sourceTabActive: { backgroundColor: colors.light.surfaceMuted },
+  sourceTabText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 11,
+    color: colors.light.textSecondary,
+  },
+  sourceTabTextActive: { color: colors.light.maroon },
+  catalogHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 14,
+    color: colors.light.textPrimary,
+  },
+  sectionNote: { ...typography.fontFamily.regular, fontSize: 10, color: colors.light.textSecondary },
+  cartPanel: {
+    width: 390,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  cartPanelStacked: { width: '100%' },
+  panelTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 16,
+    color: colors.light.textPrimary,
+  },
+  statusPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+  },
+  statusPillText: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.light.maroon,
+  },
+  panelDivider: { height: 1, backgroundColor: colors.light.border },
+  panelNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    lineHeight: 15,
+    color: colors.light.textSecondary,
+  },
+  totalPanel: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  totalPanelLabel: {
+    ...typography.fontFamily.medium,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  totalPanelValue: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 18,
+    color: colors.light.maroon,
+  },
+  cartEmpty: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xl },
+  cartEmptyTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 13,
+    color: colors.light.textPrimary,
+  },
+  cartEmptyNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textSecondary,
+    textAlign: 'center',
+  },
+  cartLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.light.border,
+  },
+  cartLineMain: { flex: 1, gap: 2 },
+  cartLineName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  cartLineDetail: { ...typography.fontFamily.regular, fontSize: 10, color: colors.light.textSecondary },
+  cartLinePrice: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.maroon,
+  },
+  cartQtyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   qtyBtn: { width: 24, height: 24, borderRadius: radii.full, backgroundColor: colors.light.surfaceSecondary, justifyContent: 'center', alignItems: 'center' },
   qtyBtnText: { fontSize: 12, color: colors.light.textPrimary },
   qtyText: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.base, color: colors.light.textPrimary, minWidth: 20, textAlign: 'center' },
   removeBtn: { width: 20, height: 20, borderRadius: radii.full, backgroundColor: colors.light.dangerSurface, justifyContent: 'center', alignItems: 'center' },
   removeBtnText: { fontSize: 12, color: colors.light.danger },
-  cartTotal: { flexDirection: 'row', justifyContent: 'space-between', padding: spacing.md, backgroundColor: colors.light.surfaceSecondary, borderRadius: radii.md },
-  cartTotalLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textSecondary },
-  cartTotalValue: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.lg, color: colors.light.textPrimary },
+  // Tile produk Figma "Product · …" 255x92: thumb 48, PILIH 60x22.
   productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  productCard: { flex: 1, minWidth: 150, marginTop: spacing.sm, padding: spacing.sm, gap: spacing.xs },
-  posProductImage: {
-    width: '100%',
-    height: 90,
-    borderRadius: radii.sm,
-    marginBottom: spacing.xs,
+  // HP: kartu foto 170x166 dua kolom, jarak 14/10 (Figma 37:369 product grid).
+  productGridPhone: { columnGap: 14, rowGap: 10 },
+  productTile: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    width: 255,
+    minHeight: 92,
+    padding: 11,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  productCard: {
+    width: 170,
+    minHeight: 166,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 6,
+    padding: 8,
+    borderRadius: 12,
+  },
+  productThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 9,
+    backgroundColor: colors.light.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  productThumbImage: { width: '100%', height: '100%' },
+  productCardThumb: { width: '100%', height: 88, borderRadius: 8 },
+  productTileMain: { flex: 1, gap: 3 },
+  productCardMain: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', gap: 2 },
+  productTileName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  productTileVariants: { ...typography.fontFamily.regular, fontSize: 9, color: colors.light.textSecondary },
+  categoryPill: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: radii.full,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  categoryPillText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 8,
+    letterSpacing: 0.3,
+    color: colors.light.maroon,
+  },
+  pilihPill: {
+    width: 60,
+    height: 22,
+    borderRadius: 8,
+    backgroundColor: colors.light.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  productCardPilih: { width: 52, height: 20 },
+  pilihPillText: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 9,
+    color: colors.light.onPrimary,
+  },
+  // Figma "03 · Crew · Pembayaran langsung": ringkasan 430 + panel pembayaran 504.
+  checkoutWrapper: { gap: spacing.md },
+  checkoutWrapperWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  checkoutSummary: {
+    flex: 1,
+    maxWidth: 430,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  checkoutPaymentCard: {
+    flex: 1,
+    maxWidth: 504,
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  summaryItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.light.border,
+  },
+  summaryItemMain: { flex: 1, gap: 2 },
+  summaryItemName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  summaryItemDetail: { ...typography.fontFamily.regular, fontSize: 10, color: colors.light.textSecondary },
+  summaryItemPrice: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.maroon,
+  },
+  methodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // HP: dua kartu metode 158x62 per baris, tanpa ikon (Figma 37:489/37:494).
+  methodRowPhone: { gap: spacing.md },
+  methodCard: {
+    flex: 1,
+    minWidth: 130,
+    gap: spacing.xs,
+    padding: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  methodCardPhone: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    width: 158,
+    padding: 9,
+    borderRadius: 9,
+  },
+  methodCardActive: { borderColor: colors.light.primary, backgroundColor: colors.light.surfaceMuted },
+  methodIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.full,
+    backgroundColor: colors.light.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  methodIconActive: { backgroundColor: colors.light.surface },
+  methodName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  methodDesc: { ...typography.fontFamily.regular, fontSize: 9, color: colors.light.textSecondary },
+  methodPick: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
     backgroundColor: colors.light.surfaceSecondary,
   },
-  productTitle: { ...typography.fontFamily.semibold, ...typography.weights.semibold, fontSize: 9.2, color: colors.light.textPrimary, marginBottom: spacing.sm },
-  variantRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.light.surfaceSecondary },
-  variantName: { ...typography.fontFamily.regular, fontSize: 9, color: colors.light.textSecondary, flex: 1 },
-  variantPrice: { ...typography.fontFamily.semibold, ...typography.weights.semibold, fontSize: 9, color: colors.light.primary },
-  pilihBadge: { backgroundColor: colors.light.primary, color: colors.light.onPrimary, fontSize: 7, fontWeight: '700', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  checkoutAction: { backgroundColor: colors.light.maroon, borderRadius: radii.md, paddingVertical: spacing.sm, alignItems: 'center', marginTop: spacing.sm },
-  checkoutActionText: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 11, color: colors.light.surface },
-  checkoutWrapper: { gap: spacing.md },
-  checkoutSummary: { backgroundColor: colors.light.surface, borderWidth: 1, borderColor: colors.light.border, borderRadius: radii.md, padding: spacing.md, gap: spacing.sm },
-  checkoutSectionTitle: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 14, color: colors.light.textPrimary },
-  unpaidBadge: { alignSelf: 'flex-start', backgroundColor: colors.light.surfaceMuted, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  unpaidBadgeText: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 10, color: colors.light.maroon },
-  checkoutItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
-  checkoutItemName: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 11, color: colors.light.textPrimary },
-  checkoutItemVariant: { ...typography.fontFamily.regular, fontSize: 9, color: colors.light.textSecondary },
-  checkoutItemPrice: { ...typography.fontFamily.medium, fontSize: 9, color: colors.light.maroon },
-  checkoutDivider: { height: 1, backgroundColor: colors.light.border },
-  checkoutTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  checkoutTotalLabel: { ...typography.fontFamily.bold, fontWeight: typography.weights.bold, fontSize: 9, color: colors.light.textSecondary },
-  checkoutTotalValue: { ...typography.fontFamily.bold, fontWeight: typography.weights.bold, fontSize: 16, color: colors.light.primary },
-  checkoutPaymentCard: { backgroundColor: colors.light.surface, borderWidth: 1, borderColor: colors.light.border, borderRadius: radii.md, padding: spacing.md, gap: spacing.md },
-  checkoutHint: { ...typography.fontFamily.medium, fontSize: 9, color: colors.light.textSecondary },
-  checkoutMethodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  checkoutMethod: { flex: 1, minWidth: 96, borderWidth: 1, borderColor: colors.light.border, borderRadius: radii.md, padding: spacing.sm, gap: 2 },
-  checkoutMethodActive: { borderColor: colors.light.primary, backgroundColor: colors.light.surfaceMuted },
-  checkoutMethodTitle: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 11, color: colors.light.textPrimary },
-  checkoutMethodDesc: { ...typography.fontFamily.regular, fontSize: 8, color: colors.light.textSecondary },
-  checkoutMethodPilih: { alignSelf: 'flex-start', backgroundColor: colors.light.surfaceMuted, color: colors.light.maroon, fontSize: 7, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
-  checkoutMethodPilihActive: { backgroundColor: colors.light.primary, color: colors.light.surface },
+  methodPickPhone: {
+    width: 58,
+    height: 18,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  methodPickActive: { backgroundColor: colors.light.primary },
+  methodPickText: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 8,
+    letterSpacing: 0.3,
+    color: colors.light.textSecondary,
+  },
+  methodPickTextActive: { color: colors.light.onPrimary },
   checkoutQrisAmount: { ...typography.fontFamily.medium, fontSize: 9, color: colors.light.maroon },
   changePanel: { backgroundColor: colors.light.surfaceMuted, borderRadius: radii.md, padding: spacing.md, gap: spacing.xs },
   changeLabel: { ...typography.fontFamily.bold, fontWeight: typography.weights.bold, fontSize: 8, color: colors.light.maroon },
   changeValue: { ...typography.fontFamily.medium, fontSize: 9, color: colors.light.maroon },
   checkoutNote: { ...typography.fontFamily.regular, fontSize: 8, color: colors.light.textSecondary },
   backToCatalog: { ...typography.fontFamily.semibold, fontWeight: typography.weights.semibold, fontSize: 10, color: colors.light.primary, textAlign: 'center' },
-  addOnsCard: { marginTop: spacing.sm },
-  addOnsTitle: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.textPrimary },
-  addOnsHint: { ...typography.fontFamily.regular, fontSize: typography.sizes.xs, color: colors.light.textSecondary, marginBottom: spacing.sm },
-  addOnRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.light.surface, borderWidth: 1, borderColor: colors.light.border },
-  addOnRowSelected: { borderColor: colors.light.primary, backgroundColor: colors.light.surfaceSecondary },
-  addOnName: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.textPrimary },
-  addOnNameSelected: { color: colors.light.primary },
-  addOnPrice: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.primary },
-  paymentSummary: { gap: spacing.md },
-  paymentLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, fontSize: typography.sizes.sm, color: colors.light.textSecondary },
-  paymentSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  paymentSummaryLabel: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textSecondary },
-  paymentSummaryValue: { ...typography.fontFamily.medium, ...typography.weights.semibold, color: colors.light.textPrimary },
+  // Figma "08 · Crew · Opsi produk & tambahan".
+  optionsHeader: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  optionsPhoto: {
+    width: 76,
+    height: 76,
+    borderRadius: radii.md,
+    backgroundColor: colors.light.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  optionsHeaderMain: { flex: 1, gap: 2 },
+  optionsEyebrow: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.light.textSecondary,
+  },
+  optionsName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 16,
+    color: colors.light.textPrimary,
+  },
+  optionsPriceNote: { ...typography.fontFamily.regular, fontSize: 10, color: colors.light.textSecondary },
+  optionsSectionTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+    marginTop: spacing.md,
+  },
+  optionsHint: { ...typography.fontFamily.regular, fontSize: 10, lineHeight: 15, color: colors.light.textSecondary },
+  optionsSizeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  optionsSize: {
+    flex: 1,
+    gap: 2,
+    padding: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  optionsSizeActive: { borderColor: colors.light.primary, backgroundColor: colors.light.surfaceMuted },
+  optionsSizeName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  optionsSizeNameActive: { color: colors.light.maroon },
+  optionsSizePrice: { ...typography.fontFamily.regular, fontSize: 9, color: colors.light.textSecondary },
+  optionsStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+  },
+  optionsStepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.full,
+    backgroundColor: colors.light.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionsStepText: { fontSize: 16, color: colors.light.textPrimary },
+  optionsQuantity: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 16,
+    color: colors.light.textPrimary,
+    minWidth: 24,
+    textAlign: 'center',
+  },
+  optionsAddOnGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  optionsAddOn: {
+    width: 155,
+    gap: 4,
+    padding: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  optionsAddOnActive: { borderColor: colors.light.primary, backgroundColor: colors.light.surfaceMuted },
+  optionsAddOnName: { ...typography.fontFamily.medium, fontSize: 11, color: colors.light.textPrimary },
+  optionsAddOnPrice: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.maroon,
+  },
   emptyIcon: { fontSize: 40 },
   catalogStateBox: { gap: spacing.sm, alignItems: 'center', paddingVertical: spacing.md },
   syncButton: {
@@ -1132,6 +1736,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.xs,
     color: colors.light.maroon,
   },
+  reviewManagerActions: { gap: spacing.sm, marginTop: spacing.md },
   reviewNoticeFoot: {
     marginTop: spacing.sm,
     padding: spacing.xs,

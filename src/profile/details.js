@@ -48,16 +48,17 @@ export function buildProfileRows({ user, selection } = {}) {
     null;
   const role = membership?.role || selection?.activeRole;
   return [
-    { key: 'name', label: 'Nama lengkap', value: user?.name || '-' },
-    { key: 'email', label: 'Email akun', value: user?.email || '-' },
-    { key: 'role', label: 'Role aktif', value: roleLabel(role) },
     { key: 'outlet', label: 'Outlet aktif', value: membership?.outletName || '-' },
-    { key: 'code', label: 'Kode outlet', value: membership?.outletCode || '-' },
+    { key: 'role', label: 'Role aktif', value: roleLabel(role) },
+    { key: 'hakAkses', label: 'Hak akses', value: rolePermissionNote(role) },
     {
-      key: 'outlets',
-      label: 'Outlet dengan akses',
+      key: 'membership',
+      label: 'Membership',
       value: `${(user?.memberships || []).length} outlet`,
     },
+    { key: 'name', label: 'Nama lengkap', value: user?.name || '-' },
+    { key: 'email', label: 'Email akun', value: user?.email || '-' },
+    { key: 'code', label: 'Kode outlet', value: membership?.outletCode || '-' },
     {
       key: 'password',
       label: 'Password',

@@ -15,11 +15,12 @@ export const NAV = {
   crew: {
     phone: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
-      { key: 'menu', label: 'Kasir', icon: 'grid-outline', route: '/crew/pos' },
+      { key: 'menu', label: 'Menu', icon: 'grid-outline', route: '/crew/pos' },
       { key: 'qris', label: 'Verif QRIS', icon: 'checkmark-circle-outline', route: '/crew/qris-verify' },
-      { key: 'pesanan', label: 'Pesanan Saya', icon: 'list-outline', route: '/crew/orders' },
+      { key: 'pesanan', label: 'Pesanan', icon: 'list-outline', route: '/crew/orders' },
       { key: 'stok', label: 'Stok', icon: 'cube-outline', route: '/stock-requests' },
       { key: 'waste', label: 'Waste', icon: 'alert-circle-outline', route: '/waste' },
+      { key: 'handover', label: 'Serah terima', icon: 'swap-horizontal-outline', route: '/handover' },
     ],
     tablet: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/crew' },
@@ -28,6 +29,7 @@ export const NAV = {
       { key: 'stok', label: 'Status Stok', icon: 'cube-outline', route: '/inventory' },
       { key: 'waste', label: 'Waste & Kehilangan', icon: 'alert-circle-outline', route: '/waste' },
       { key: 'permintaan', label: 'Permintaan Stok', icon: 'arrow-up-circle-outline', route: '/stock-requests' },
+      { key: 'handover', label: 'Serah terima', icon: 'swap-horizontal-outline', route: '/handover' },
       { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
   },
@@ -45,16 +47,17 @@ export const NAV = {
     ],
     tablet: [
       { key: 'beranda', label: 'Beranda', icon: 'home-outline', route: '/manager/dashboard' },
-      { key: 'transaksi', label: 'Transaksi', icon: 'list-outline', route: '/manager/transactions' },
       { key: 'menu', label: 'Menu outlet', icon: 'grid-outline', route: '/manager/availability' },
       { key: 'stok', label: 'Inventaris', icon: 'cube-outline', route: '/inventory' },
       { key: 'waste', label: 'Waste / kehilangan', icon: 'alert-circle-outline', route: '/waste' },
       { key: 'biaya', label: 'Pengeluaran', icon: 'cash-outline', route: '/expenses' },
       { key: 'closing', label: 'Closing', icon: 'checkmark-circle-outline', route: '/closings' },
+      { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
+      { key: 'transaksi', label: 'Transaksi', icon: 'list-outline', route: '/manager/transactions' },
       { key: 'selisih', label: 'Selisih kas', icon: 'alert-circle-outline', route: '/manager/cash-difference' },
       { key: 'aktivitas', label: 'Aktivitas', icon: 'time-outline', route: '/manager/audit' },
-      { key: 'laporan', label: 'Laporan', icon: 'list-outline', route: '/reports' },
       { key: 'permintaan', label: 'Permintaan stok', icon: 'arrow-up-circle-outline', route: '/stock-requests' },
+      { key: 'handover', label: 'Serah terima', icon: 'swap-horizontal-outline', route: '/handover' },
       { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
   },
@@ -85,6 +88,8 @@ export const NAV = {
       { key: 'menu', label: 'Master Menu', icon: 'grid-outline', route: '/admin/catalog' },
       { key: 'akun', label: 'Akun', icon: 'people-outline', route: '/admin/accounts' },
       { key: 'outlet', label: 'Outlet', icon: 'location-outline', route: '/admin/outlets' },
+      { key: 'resep', label: 'Resep', icon: 'flask-outline', route: '/admin/recipes' },
+      { key: 'bahan', label: 'Bahan baku', icon: 'cube-outline', route: '/admin/ingredients' },
       { key: 'keamanan', label: 'Keamanan', icon: 'shield-checkmark-outline', route: '/admin/audit' },
     ],
     tablet: [
@@ -92,6 +97,8 @@ export const NAV = {
       { key: 'menu', label: 'Master menu & harga', icon: 'grid-outline', route: '/admin/catalog' },
       { key: 'akun', label: 'Manajemen akun', icon: 'people-outline', route: '/admin/accounts' },
       { key: 'outlet', label: 'Outlet & membership', icon: 'location-outline', route: '/admin/outlets' },
+      { key: 'resep', label: 'Bahan baku & resep', icon: 'flask-outline', route: '/admin/recipes' },
+      { key: 'bahan', label: 'Master bahan baku', icon: 'cube-outline', route: '/admin/ingredients' },
       { key: 'keamanan', label: 'Keamanan akun', icon: 'shield-checkmark-outline', route: '/admin/audit' },
       { key: 'profil', label: 'Profil', icon: 'person-circle-outline', route: '/profile' },
     ],
@@ -224,7 +231,7 @@ export default function AppShell({
     <ScreenFrame animated={false}>
       {isTablet ? (
         <View style={styles.tabletRow}>
-          <View style={[styles.sidebar, { width: Math.min(240, Math.max(200, width * 0.2)) }]}>
+          <View style={[styles.sidebar, { width: Math.min(222, Math.max(200, width * 0.19)) }]}>
             <View style={styles.tabletSidebarHeader}>
               <Text style={styles.tabletWordmark}>Seroo.</Text>
               <Text style={styles.tabletRole}>{roleLabel || navRole?.toUpperCase()}</Text>
@@ -265,18 +272,21 @@ export default function AppShell({
                 {(roleLabel || 'Seroo').toLowerCase()}  /  {title || 'Beranda'}
               </Text>
               <View style={styles.phoneHeaderActions}>
-                <View style={styles.outletBadge}>
-                  <Text style={styles.outletBadgeText} numberOfLines={1}>{outletName}</Text>
-                </View>
+                {(user?.memberships?.length ?? 0) > 1 ? (
+                  <TouchableOpacity
+                    style={styles.outletBadge}
+                    onPress={() => router.push('/select-outlet')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ganti outlet, sekarang ${outletName}`}
+                  >
+                    <Text style={styles.outletBadgeText} numberOfLines={1}>{outletName}</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.outletBadge}>
+                    <Text style={styles.outletBadgeText} numberOfLines={1}>{outletName}</Text>
+                  </View>
+                )}
                 {renderBell()}
-                <TouchableOpacity
-                  style={styles.phoneAvatar}
-                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                  onPress={() => router.push('/profile')}
-                  accessibilityLabel="Buka profil"
-                >
-                  <Text style={styles.phoneAvatarText}>{avatarInitials}</Text>
-                </TouchableOpacity>
               </View>
             </View>
 
@@ -343,9 +353,9 @@ export default function AppShell({
 
 const styles = StyleSheet.create({
   bell: {
-    width: 40,
-    height: 40,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.light.surface,
@@ -372,7 +382,7 @@ const styles = StyleSheet.create({
   },
   phoneRoot: { flex: 1, backgroundColor: colors.light.background },
   phoneScroll: { flex: 1 },
-  phoneContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 104 },
+  phoneContent: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 104 },
   phoneContentBottom: { paddingBottom: 104 },
   phoneHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   phoneBrand: { flex: 1 },
@@ -396,9 +406,9 @@ const styles = StyleSheet.create({
   },
   phoneHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   phoneAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.light.surface,
     borderWidth: 1,
     borderColor: colors.light.border,
@@ -420,10 +430,10 @@ const styles = StyleSheet.create({
   },
   phoneScope: {
     backgroundColor: colors.light.surfaceMuted,
-    borderRadius: radii.md,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    maxWidth: 130,
+    paddingVertical: 7,
+    maxWidth: 110,
     flexShrink: 1,
   },
   phoneScopeText: {
@@ -485,8 +495,8 @@ const styles = StyleSheet.create({
   },
   tabletSidebarHeader: {
     backgroundColor: colors.light.surface,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.md,
   },
   tabletWordmark: {
@@ -519,7 +529,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 14,
   },
   tabletNavActive: { backgroundColor: colors.light.onBrandOverlay },
   navDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.light.onBrandOverlaySubtle },
@@ -593,7 +603,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: 30,
   },
   breadcrumb: {
     ...typography.fontFamily.medium,
@@ -613,7 +623,7 @@ const styles = StyleSheet.create({
     color: colors.light.maroon,
   },
   tabletScroll: { flex: 1 },
-  tabletContent: { padding: spacing.xl, paddingBottom: spacing.xxl },
+  tabletContent: { paddingHorizontal: 30, paddingTop: 34, paddingBottom: spacing.xxl },
   tabletTitle: {
     ...typography.fontFamily.display,
     fontSize: 30,

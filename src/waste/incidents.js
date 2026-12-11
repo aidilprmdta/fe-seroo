@@ -57,6 +57,16 @@ export function summarizeIncidents({ wasteRecords = [], lossReports = [], summar
   return { wasteCount: wasteRecords.length, lossCount: lossReports.length, pendingReview };
 }
 
+// Backend menolak review tanpa catatan saat status REJECTED; validasi di klien
+// hanya untuk feedback cepat, aturan final tetap di server.
+export function reviewNoteError(status, note) {
+  if (status !== 'CONFIRMED' && status !== 'REJECTED') return 'Keputusan verifikasi tidak valid.';
+  if (status === 'REJECTED' && !String(note || '').trim()) {
+    return 'Catatan penolakan wajib diisi untuk menjelaskan alasan penolakan.';
+  }
+  return null;
+}
+
 export function findIncident(records, kind, id) {
   const list = kind === INCIDENT_KIND.LOSS ? records?.lossReports : records?.wasteRecords;
   return (list || []).find((row) => row.id === id) || null;

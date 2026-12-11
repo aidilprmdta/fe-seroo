@@ -1,4 +1,6 @@
-// ManagerTransactionsScreen — Figma 01 · Riwayat transaksi outlet (HP & Tablet)
+// ManagerTransactionsScreen — Riwayat transaksi outlet (HP & Tablet)
+// Figma: "13 · Manager · Riwayat transaksi outlet · Tablet · Prototype" (node 134:824, kanvas 39:2)
+// 4 KPI 242.5x66, 3 select filter 328x34, tabel 5 kolom 198/138/158/138/138, baris 38px.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -81,11 +83,29 @@ function orderState(order) {
   return "Selesai";
 }
 
-function FilterChips({ label, options, value, onChange }) {
+// Figma "13 · Manager · Riwayat transaksi outlet": 3 kontrol filter 328x34 berupa select.
+function FilterSelect({ label, options, value, onChange, stacked }) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value) ?? options[0];
   return (
-    <View style={styles.filterGroup}>
-      <Text style={styles.filterLabel}>{label}</Text>
-      <View style={styles.chipRow}>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current.label}. Ketuk untuk mengganti.`}
+        onPress={() => setOpen(true)}
+        style={[styles.select, stacked && styles.selectStacked]}
+      >
+        <Text style={styles.selectText} numberOfLines={1}>
+          {current.label}
+        </Text>
+        <Text style={styles.selectCaret}>▾</Text>
+      </Pressable>
+      <Modal
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label}
+        subtitle={`Filter ${label.toLowerCase()} transaksi yang ditampilkan.`}
+      >
         {options.map((option) => {
           const active = option.value === value;
           return (
@@ -93,22 +113,28 @@ function FilterChips({ label, options, value, onChange }) {
               key={option.value}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => onChange(option.value)}
-              style={[styles.chip, active && styles.chipActive]}
+              onPress={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+              style={[styles.option, active && styles.optionActive]}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+              <Text
+                style={[styles.optionText, active && styles.optionTextActive]}
+              >
                 {option.label}
               </Text>
             </Pressable>
           );
         })}
-      </View>
-    </View>
+      </Modal>
+    </>
   );
 }
-function TransactionRow({ order, isWide, selected, onPress, onOpenDetail }) {
+function TransactionRow({ order, isWide, alt, selected, onPress, onOpenDetail }) {
   const crewName = order.crew?.name || "-";
   const label = `${order.orderNumber || order.id} · ${formatTime(order.createdAt)}`;
+  const state = orderState(order);
 
   if (!isWide) {
     return (
@@ -119,6 +145,7 @@ function TransactionRow({ order, isWide, selected, onPress, onOpenDetail }) {
         style={({ pressed }) => [
           styles.rowPhone,
           selected && styles.rowSelected,
+          selected && styles.rowSelectedBorder,
           pressed && styles.rowPressed,
         ]}
       >
@@ -130,7 +157,7 @@ function TransactionRow({ order, isWide, selected, onPress, onOpenDetail }) {
             {crewName} · {orderSource(order)} · Rp {formatRupiah(order.total)}
           </Text>
         </View>
-        <Badge label={orderState(order)} variant={STATE_VARIANT[orderState(order)]} />
+        <Badge label={state} variant={STATE_VARIANT[state]} />
       </Pressable>
     );
   }
@@ -142,20 +169,22 @@ function TransactionRow({ order, isWide, selected, onPress, onOpenDetail }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.tr,
+        alt && styles.trAlt,
         selected && styles.rowSelected,
+        selected && styles.rowSelectedBorder,
         pressed && styles.rowPressed,
       ]}
     >
-      <Text style={[styles.td, styles.colId]} numberOfLines={1}>
+      <Text style={[styles.td, styles.colId, styles.cellId]} numberOfLines={1}>
         {label}
       </Text>
       <Text style={[styles.td, styles.colCrew]} numberOfLines={1}>
         {crewName}
       </Text>
       <Text style={[styles.td, styles.colSource]}>{orderSource(order)}</Text>
-      <View style={styles.colStatus}>
-        <Badge label={orderState(order)} variant={STATE_VARIANT[orderState(order)]} />
-      </View>
+      <Text style={[styles.td, styles.colStatus]} numberOfLines={1}>
+        {state}
+      </Text>
       <View style={styles.colDetail}>
         <Pressable accessibilityRole="button" onPress={onOpenDetail} hitSlop={8}>
           <Text style={styles.detailLink}>Lihat detail</Text>
@@ -194,7 +223,7 @@ export default function ManagerTransactionsScreen() {
   const [error, setError] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [detailOrder, setDetailOrder] = useState(null);
-  const [period, setPeriod] = useState("SEMUA");
+  const [period, setPeriod] = useState("HARI_INI");
   const [status, setStatus] = useState("SEMUA");
   const [source, setSource] = useState("SEMUA");
 
@@ -220,7 +249,13 @@ export default function ManagerTransactionsScreen() {
   }, [apiRequest, outletId]);
 
   useEffect(() => {
-    loadOrders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadOrders();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadOrders]);
 
   const today = jakartaDateKey(new Date());
@@ -265,11 +300,12 @@ export default function ManagerTransactionsScreen() {
     },
   ];
 
-  const renderItem = (order) => (
+  const renderItem = (order, index) => (
     <TransactionRow
       key={order.id}
       order={order}
       isWide={isWide}
+      alt={index % 2 === 0}
       selected={order.id === selectedId}
       onPress={() =>
         setSelectedId((current) => (current === order.id ? null : order.id))
@@ -307,24 +343,27 @@ export default function ManagerTransactionsScreen() {
         ))}
       </View>
 
-      <View style={styles.filterRow}>
-        <FilterChips
+      <View style={[styles.filterRow, !isWide && styles.filterRowStacked]}>
+        <FilterSelect
           label="Periode"
           options={PERIOD_OPTIONS}
           value={period}
           onChange={setPeriod}
+          stacked={!isWide}
         />
-        <FilterChips
+        <FilterSelect
           label="Status"
           options={STATUS_OPTIONS}
           value={status}
           onChange={setStatus}
+          stacked={!isWide}
         />
-        <FilterChips
+        <FilterSelect
           label="Sumber"
           options={SOURCE_OPTIONS}
           value={source}
           onChange={setSource}
+          stacked={!isWide}
         />
       </View>
 
@@ -351,11 +390,21 @@ export default function ManagerTransactionsScreen() {
             {isWide ? (
               <View style={styles.table}>
                 <View style={[styles.tr, styles.thead]}>
-                  <Text style={[styles.th, styles.colId]}>ID / Waktu</Text>
-                  <Text style={[styles.th, styles.colCrew]}>Crew</Text>
-                  <Text style={[styles.th, styles.colSource]}>Sumber</Text>
-                  <Text style={[styles.th, styles.colStatus]}>Status</Text>
-                  <Text style={[styles.th, styles.colDetail]}>Detail</Text>
+                  <Text style={[styles.th, styles.colId]} numberOfLines={1}>
+                    ID / Waktu
+                  </Text>
+                  <Text style={[styles.th, styles.colCrew]} numberOfLines={1}>
+                    Crew
+                  </Text>
+                  <Text style={[styles.th, styles.colSource]} numberOfLines={1}>
+                    Sumber
+                  </Text>
+                  <Text style={[styles.th, styles.colStatus]} numberOfLines={1}>
+                    Status
+                  </Text>
+                  <Text style={[styles.th, styles.colDetail]} numberOfLines={1}>
+                    Detail
+                  </Text>
                 </View>
                 {filtered.map(renderItem)}
               </View>
@@ -373,13 +422,15 @@ export default function ManagerTransactionsScreen() {
       </Card>
 
       <View style={[styles.actionWrap, isWide && styles.actionWrapWide]}>
-        <BaseButton
-          label="Lihat detail transaksi"
-          disabled={!selectedOrder}
-          onPress={() => setDetailOrder(selectedOrder)}
-          fullWidth={!isWide}
-          size="lg"
-        />
+        <View style={isWide ? styles.actionButtonWide : styles.actionButtonPhone}>
+          <BaseButton
+            label="Lihat detail transaksi"
+            disabled={!selectedOrder}
+            onPress={() => setDetailOrder(selectedOrder)}
+            fullWidth
+            size="md"
+          />
+        </View>
       </View>
       <Modal
         visible={Boolean(detailOrder)}
@@ -460,73 +511,83 @@ const styles = StyleSheet.create({
   summaryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: 10,
   },
   summaryCard: {
     flexGrow: 1,
-    flexBasis: 200,
-    minWidth: 160,
-    padding: spacing.md,
+    flexBasis: 150,
+    minWidth: 150,
+    minHeight: 66,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     backgroundColor: colors.light.surface,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.light.border,
-    gap: 2,
+    gap: 6,
   },
   summaryLabel: {
     ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textPrimary,
+    fontSize: 13,
+    color: colors.light.maroon,
   },
   summaryValue: {
-    ...typography.fontFamily.regular,
-    fontSize: typography.sizes.base,
+    ...typography.fontFamily.medium,
+    fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
   },
   filterRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  filterGroup: {
-    flexGrow: 1,
-    flexBasis: 260,
-    minWidth: 200,
-    gap: spacing.xs,
+  filterRowStacked: {
+    flexDirection: "column",
   },
-  filterLabel: {
-    ...typography.fontFamily.semibold,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.xs,
-    color: colors.light.textSecondary,
-    textTransform: "uppercase",
-  },
-  chipRow: {
+  select: {
+    flex: 1,
+    height: 34,
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    justifyContent: "center",
-    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.light.border,
     backgroundColor: colors.light.surface,
   },
-  chipActive: {
-    backgroundColor: colors.light.primary,
-    borderColor: colors.light.primary,
+  selectStacked: {
+    flex: 0,
+    width: "100%",
   },
-  chipText: {
+  selectText: {
     ...typography.fontFamily.medium,
-    fontSize: typography.sizes.xs,
+    fontSize: 13,
     color: colors.light.textSecondary,
+    flexShrink: 1,
   },
-  chipTextActive: {
-    color: colors.light.onPrimary,
+  selectCaret: {
+    fontSize: 10,
+    color: colors.light.textTertiary,
+  },
+  option: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  optionActive: {
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  optionText: {
+    ...typography.fontFamily.medium,
+    fontSize: typography.sizes.md,
+    color: colors.light.textPrimary,
+  },
+  optionTextActive: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    color: colors.light.maroon,
   },
   listCard: {
     padding: spacing.md,
@@ -535,12 +596,12 @@ const styles = StyleSheet.create({
   listTitle: {
     ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.base,
-    color: colors.light.textPrimary,
+    fontSize: 13,
+    color: colors.light.maroon,
   },
   listSubtitle: {
     ...typography.fontFamily.regular,
-    fontSize: typography.sizes.sm,
+    fontSize: 11,
     color: colors.light.textSecondary,
     marginBottom: spacing.sm,
   },
@@ -555,49 +616,57 @@ const styles = StyleSheet.create({
     color: colors.light.textSecondary,
   },
   table: {
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    borderRadius: radii.sm,
-    overflow: "hidden",
+    gap: 4,
   },
   tr: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 48,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
+    gap: 12,
+    height: 38,
+    paddingHorizontal: 8,
+    borderRadius: 7,
+  },
+  trAlt: {
+    backgroundColor: colors.light.surfaceMuted,
   },
   thead: {
-    backgroundColor: colors.light.surfaceSecondary,
+    height: 32,
+    backgroundColor: colors.light.surfaceMuted,
   },
   th: {
     ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textPrimary,
+    fontSize: 11,
+    color: colors.light.maroon,
   },
   td: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
-    color: colors.light.textPrimary,
+    color: colors.light.textSecondary,
   },
-  colId: { flex: 1.6 },
-  colCrew: { flex: 1 },
-  colSource: { flex: 0.9 },
-  colStatus: { flex: 1, paddingRight: spacing.sm },
-  colDetail: { width: 84, alignItems: "flex-end" },
+  // Proporsi kolom Figma "13 · Manager · Riwayat transaksi outlet": 198/138/158/138/138.
+  colId: { flex: 20 },
+  colCrew: { flex: 14 },
+  colSource: { flex: 16 },
+  colStatus: { flex: 14 },
+  colDetail: { flex: 14 },
+  cellId: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    color: colors.light.maroon,
+  },
   detailLink: {
     ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.xs,
-    color: colors.light.primary,
+    fontSize: typography.sizes.sm,
+    color: colors.light.maroon,
   },
   rowSelected: {
     backgroundColor: colors.light.surfaceSecondary,
-    borderColor: colors.light.primary,
+  },
+  rowSelectedBorder: {
     borderWidth: 1,
+    borderColor: colors.light.primary,
   },
   rowPressed: { opacity: 0.75 },
   rowPhone: {
@@ -635,6 +704,13 @@ const styles = StyleSheet.create({
   },
   actionWrapWide: {
     alignItems: "flex-end",
+  },
+  // Tombol Figma: 230x42 di kanan bawah kartu daftar.
+  actionButtonWide: {
+    width: 230,
+  },
+  actionButtonPhone: {
+    alignSelf: "stretch",
   },
   detailGrid: {
     flexDirection: "row",

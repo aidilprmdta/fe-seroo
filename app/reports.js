@@ -14,8 +14,6 @@ import { useResponsive } from '../src/theme/responsive';
 import Card from '../src/components/Card';
 import Input from '../src/components/Input';
 import BaseButton from '../src/components/BaseButton';
-import EmptyState from '../src/components/EmptyState';
-import ScreenFrame from '../src/components/ScreenFrame';
 import AppShell from '../src/components/AppShell';
 import StateCard from '../src/components/StateCard';
 import Notice from '../src/components/Notice';
@@ -113,11 +111,23 @@ export default function ReportsScreen() {
   }, [report, periodLabel, mode, router, outletLabel]);
 
   useEffect(() => {
-    loadReport();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadReport();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadReport]);
 
   useEffect(() => {
-    setProductFilter('SEMUA');
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setProductFilter('SEMUA');
+    });
+    return () => {
+      active = false;
+    };
   }, [report]);
 
   const summary = report?.summary || {};
@@ -180,8 +190,12 @@ export default function ReportsScreen() {
     <AppShell
       navRole={navRole}
       active="laporan"
-      title="Laporan outlet"
-      subtitle="Rincian produk, ukuran, topping, sumber pesanan, dan metode bayar."
+      title={navRole === 'ownerMitra' ? 'Laporan keuangan' : 'Laporan outlet'}
+      subtitle={
+        navRole === 'ownerMitra'
+          ? 'Ringkasan berdasarkan transaksi dan pengeluaran yang tercatat.'
+          : 'Rekap penjualan dan pengeluaran berdasarkan outlet serta periode.'
+      }
       roleLabel={navRole === 'ownerMitra' ? 'OWNER MITRA' : 'MANAGER'}
       outletLabel={outletId || 'Outlet'}
       scopeLabel={outletId || 'Outlet'}
@@ -267,7 +281,7 @@ export default function ReportsScreen() {
                 <Text style={styles.summaryValue}>Rp {formatRupiah(summary.totalExpense)}</Text>
               </Card>
               <Card style={summaryCardStyle}>
-                <Text style={styles.summaryLabel}>Saldo Bersih</Text>
+                <Text style={styles.summaryLabel}>Rekap arus kas berdasarkan data</Text>
                 <Text style={[styles.summaryValue, styles.valuePositive]}>
                   Rp {formatRupiah(summary.netBalance)}
                 </Text>
@@ -419,6 +433,19 @@ export default function ReportsScreen() {
               )}
             </Card>
 
+            {/* Figma 26:839: apa yang dipisahkan laporan dan apa yang belum. */}
+            <Card style={styles.tableCard}>
+              <Text style={styles.separationTitle}>Pemisahan sumber dan metode</Text>
+              <View style={styles.separationRow}>
+                <Text style={styles.separationLabel}>Metode pembayaran</Text>
+                <Text style={styles.separationValue}>Cash / QRIS / In-App / COD</Text>
+              </View>
+              <View style={styles.separationRow}>
+                <Text style={styles.separationLabel}>Settlement ShopeeFood</Text>
+                <Text style={styles.separationValue}>Belum disamakan dengan penjualan</Text>
+              </View>
+            </Card>
+
             <View style={styles.actions}>
               <BaseButton
                 label="Buka cash flow"
@@ -445,6 +472,13 @@ export default function ReportsScreen() {
                 loading={generating}
                 disabled={generating}
               />
+            </View>
+
+            {/* Figma 26:847: batas tafsir angka laporan. */}
+            <View style={styles.disclaimer}>
+              <Text style={styles.disclaimerText}>
+                Bukan saldo kas fisik, saldo rekening, atau laba bersih.
+              </Text>
             </View>
           </>
         ) : (
@@ -586,4 +620,45 @@ const styles = StyleSheet.create({
     color: colors.light.onPrimary,
   },
   icon: { fontSize: 40 },
+  // Figma 26:839: kartu pemisahan sumber & metode.
+  separationTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 15,
+    color: colors.light.textPrimary,
+    marginBottom: spacing.md,
+  },
+  separationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  separationLabel: {
+    ...typography.fontFamily.medium,
+    fontSize: 10,
+    color: colors.light.textPrimary,
+    flexShrink: 1,
+  },
+  separationValue: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+    textAlign: 'right',
+    flexShrink: 1,
+  },
+  // Figma 26:847: disclaimer 42px, radius 8, latar muted.
+  disclaimer: {
+    borderRadius: 8,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  disclaimerText: {
+    ...typography.fontFamily.medium,
+    fontSize: 12,
+    color: colors.light.maroon,
+    textAlign: 'center',
+  },
 });

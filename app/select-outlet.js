@@ -1,26 +1,28 @@
 // SelectOutletScreen — choose outlet from list
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import Icon from '../src/components/Icon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { resolveLandingRoute, getSelectedMembership } from '../src/auth/routePolicy';
 import { OutletsApi, createApiRequestWrapper } from '../src/api/api';
-import ListItem from '../src/components/ListItem';
 import EmptyState from '../src/components/EmptyState';
 import ScreenFrame from '../src/components/ScreenFrame';
-import { colors, spacing, typography, radii } from '../src/theme/tokens';
+import { colors, spacing, typography } from '../src/theme/tokens';
+
+// Figma 26:798: tautan pada kartu outlet hanya "Lihat ringkasan" untuk pemilik.
+function isOwnerOutlet(outlet) {
+  return outlet?.role === 'OWNER_MITRA' || outlet?.role === 'OWNER';
+}
 
 export default function SelectOutletScreen() {
   const router = useRouter();
-  const { user, selection, selectOutlet, status, apiRequest } = useAuth();
+  const { user, selectOutlet, status, apiRequest } = useAuth();
   const [outlets, setOutlets] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
   const loadOutlets = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const api = new OutletsApi(createApiRequestWrapper(apiRequest));
@@ -40,13 +42,18 @@ export default function SelectOutletScreen() {
       setError(err?.message || 'Gagal memuat outlet. Periksa koneksi internet.');
       setOutlets([]);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, [apiRequest]);
 
   useEffect(() => {
-    loadOutlets();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadOutlets();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadOutlets]);
 
   const handleSelect = useCallback((outlet) => {
@@ -106,24 +113,49 @@ export default function SelectOutletScreen() {
           />
         ) : (
           <>
-            <Text style={styles.header}>Outlet</Text>
-            {outlets.map(outlet => (
-              <ListItem
-                key={outlet.id}
-                title={outlet.name}
-                subtitle={`Kode: ${outlet.code}${outlet.role ? ` · ${outlet.role}` : ''}`}
-                leading={
-                  <View style={styles.radio}>
-                    {selection?.activeOutletId === outlet.id ? (
-                      <Icon name="radio-button-on" size={16} color={colors.light.primary} />
-                    ) : (
-                      <Icon name="ellipse-outline" size={16} />
-                    )}
+            <Text style={styles.title}>Outlet saya</Text>
+            <Text style={styles.subtitle}>
+              Pilih hanya outlet yang terhubung dengan kepemilikan akun.
+            </Text>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Daftar outlet terhubung</Text>
+
+              {outlets.map((outlet) => (
+                <TouchableOpacity
+                  key={outlet.id}
+                  style={styles.outletCard}
+                  onPress={() => handleSelect(outlet)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pilih ${outlet.name}`}
+                >
+                  <Text style={styles.outletName} numberOfLines={1}>
+                    {outlet.name}
+                  </Text>
+                  {outlet.address ? (
+                    <Text style={styles.outletAddress} numberOfLines={1}>
+                      {outlet.address}
+                    </Text>
+                  ) : null}
+                  <View style={styles.outletFooter}>
+                    <View style={styles.stateBadge}>
+                      <Text style={styles.stateBadgeText}>
+                        {outlet.isActive === false ? 'NONAKTIF' : 'AKSES AKTIF'}
+                      </Text>
+                    </View>
+                    <Text style={styles.outletLink}>
+                      {isOwnerOutlet(outlet) ? 'Lihat ringkasan →' : 'Pilih outlet →'}
+                    </Text>
                   </View>
-                }
-                onPress={() => handleSelect(outlet)}
-              />
-            ))}
+                </TouchableOpacity>
+              ))}
+
+              <View style={styles.accessNote}>
+                <Text style={styles.accessNoteText}>
+                  Outlet lain tidak tampil kecuali sudah ditambahkan ke membership akun ini.
+                </Text>
+              </View>
+            </View>
           </>
         )}
       </ScrollView>
@@ -141,29 +173,91 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.xl,
+  title: {
+    ...typography.fontFamily.display,
+    fontSize: 24,
     color: colors.light.textPrimary,
+  },
+  subtitle: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textSecondary,
     marginBottom: spacing.md,
   },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: radii.full,
-    borderWidth: 2,
+  // Figma 26:791: kartu 354, radius 12.
+  card: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
     borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  cardTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 15,
+    color: colors.light.textPrimary,
+  },
+  // Figma 26:793: kartu outlet 330x112, radius 12.
+  outletCard: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    backgroundColor: colors.light.surface,
+  },
+  outletName: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 13,
+    color: colors.light.textPrimary,
+  },
+  outletAddress: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  outletFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  stateBadge: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: 13,
+    height: 25,
     justifyContent: 'center',
     alignItems: 'center',
+    minWidth: 100,
+    paddingHorizontal: spacing.md,
   },
-  radioChecked: {
+  stateBadgeText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
     color: colors.light.primary,
-    fontSize: 14,
   },
-  radioUnchecked: {
-    color: colors.light.textSecondary,
-    fontSize: 12,
+  outletLink: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 11,
+    color: colors.light.primary,
+  },
+  // Figma 26:799: catatan akses 74px, radius 8, latar background.
+  accessNote: {
+    borderRadius: 8,
+    padding: spacing.md,
+    backgroundColor: colors.light.background,
+  },
+  accessNoteText: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    lineHeight: 15,
+    color: colors.light.textPrimary,
   },
   action: {
     marginTop: spacing.md,

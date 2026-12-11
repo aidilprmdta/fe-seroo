@@ -23,7 +23,6 @@ export const light = {
   textPrimary: '#29211E',
   textSecondary: '#76665A',
   textTertiary: '#96897F',
-  textDisabled: '#8A928F',
 
   // Brand extras dari Figma
   maroon: '#480808',
@@ -35,7 +34,9 @@ export const light = {
   // Borders
   border: '#E8DCCB',
   borderLight: '#E8DCCB',
-  borderMuted: '#D4DBD5',
+
+  // Tombol disabled (Figma 52:8 & 134:1389): latar soft, border hangat, label Muted.
+  disabledSurface: '#D9D0C7',
 
   // States — Danger memakai Seroo Red, surface-nya Soft
   danger: '#A90D16',
@@ -56,9 +57,8 @@ export const light = {
   shadowStrong: 'rgba(20, 30, 25, 0.12)',
   overlay: 'rgba(26, 29, 28, 0.55)',
 
-  // UI elements
-  navBg: '#F0F2F0',
-  divider: '#E4E8E5',
+  // UI elements — divider memakai nada hangat palet (bukan abu-abu), sama dengan border.
+  divider: '#E8DCCB',
 
   // Komposisi translucent di permukaan brand (sidebar maroon) — bukan warna semantik.
   onBrandOverlay: 'rgba(255,255,255,0.12)',
@@ -93,7 +93,6 @@ export const dark = {
   shadow: 'rgba(0, 0, 0, 0.4)',
   shadowStrong: 'rgba(0, 0, 0, 0.6)',
   overlay: 'rgba(0, 0, 0, 0.7)',
-  navBg: '#1A1D1C',
   divider: '#3A403D',
   onBrandOverlay: 'rgba(255,255,255,0.12)',
   onBrandOverlayStrong: 'rgba(255,255,255,0.16)',

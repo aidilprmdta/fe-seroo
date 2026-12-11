@@ -86,7 +86,13 @@ export default function AdminDashboardScreen() {
   }, [adminOutlets, apiRequest, monthKey]);
 
   useEffect(() => {
-    loadChart();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadChart();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadChart]);
 
   const chartTotal = series.reduce((sum, item) => sum + item.value, 0);
@@ -96,7 +102,7 @@ export default function AdminDashboardScreen() {
       navRole="ownerPusat"
       active="ringkasan"
       title="Pengelolaan pusat"
-      subtitle="Kelola master produk, harga, akun, dan penugasan outlet."
+      subtitle="Kelola brand, outlet pusat, harga, akun, dan kemitraan."
       roleLabel="OWNER PUSAT"
       outletLabel="AKSES GLOBAL"
       scopeLabel="AKSES GLOBAL"

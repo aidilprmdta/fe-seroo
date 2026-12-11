@@ -119,6 +119,8 @@ function GuardedStack() {
             redirectTo={landingRoute}
           >
             <Stack.Screen name="stock-requests" />
+            <Stack.Screen name="stock-request-detail" />
+            <Stack.Screen name="handover" />
           </Stack.Protected>
 
           <Stack.Protected
@@ -144,6 +146,9 @@ function GuardedStack() {
             <Stack.Screen name="admin/accounts" />
             <Stack.Screen name="admin/audit" />
             <Stack.Screen name="admin/outlets" />
+            <Stack.Screen name="admin/recipes" />
+            <Stack.Screen name="admin/ingredients" />
+            <Stack.Screen name="admin/account-created" />
           </Stack.Protected>
 
           <Stack.Protected
@@ -182,6 +187,7 @@ function GuardedStack() {
             redirectTo={landingRoute}
           >
             <Stack.Screen name="expenses" />
+            <Stack.Screen name="expense-result" />
           </Stack.Protected>
 
           <Stack.Protected
@@ -211,6 +217,7 @@ function GuardedStack() {
             redirectTo={landingRoute}
           >
             <Stack.Screen name="closings" />
+            <Stack.Screen name="closing-result" />
           </Stack.Protected>
         </Stack.Protected>
       </Stack.Protected>

@@ -124,7 +124,7 @@ export default function CashFlowScreen() {
               <Card style={styles.kpiCard}>
                 <Text style={styles.kpiLabel}>Pendapatan</Text>
                 <Text style={styles.kpiValue}>Rp {formatRupiah(summary.totalSales)}</Text>
-                <Text style={styles.kpiNote}>order COMPLETED</Text>
+                <Text style={styles.kpiNote}>penjualan kotor · order COMPLETED</Text>
               </Card>
               <Card style={styles.kpiCard}>
                 <Text style={styles.kpiLabel}>Pengeluaran</Text>
@@ -134,9 +134,9 @@ export default function CashFlowScreen() {
             </View>
             <View style={styles.kpiRow}>
               <Card style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>Arus kas bersih</Text>
+                <Text style={styles.kpiLabel}>Kas bersih (tunai)</Text>
                 <Text style={styles.kpiValue}>Rp {formatRupiah(summary.netCash)}</Text>
-                <Text style={styles.kpiNote}>pendapatan − pengeluaran</Text>
+                <Text style={styles.kpiNote}>penjualan tunai − pengeluaran laci kasir</Text>
               </Card>
               <Card style={styles.kpiCard}>
                 <Text style={styles.kpiLabel}>Transaksi</Text>
@@ -144,6 +144,25 @@ export default function CashFlowScreen() {
                 <Text style={styles.kpiNote}>order tercatat</Text>
               </Card>
             </View>
+
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>Rincian pendapatan</Text>
+              <Text style={styles.rowLine}>
+                Penjualan kotor (gross): Rp {formatRupiah(summary.totalSales)}
+              </Text>
+              <Text style={styles.rowLine}>
+                Pembayaran diterima: Rp {formatRupiah(summary.collectedSalesAmount)}
+              </Text>
+              {Number(summary.refundedPaymentsAmount) > 0 ? (
+                <Text style={styles.rowLine}>
+                  Pengembalian dana (refund): Rp {formatRupiah(summary.refundedPaymentsAmount)}
+                </Text>
+              ) : null}
+              <Text style={styles.cardNote}>
+                Kas bersih (tunai) hanya dihitung dari penjualan tunai dan pengeluaran laci kasir;
+                QRIS dan transfer bank Owner tidak masuk laci.
+              </Text>
+            </Card>
 
             <Card style={styles.card}>
               <Text style={styles.cardTitle}>Pendapatan vs pengeluaran</Text>

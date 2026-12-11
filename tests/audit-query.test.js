@@ -8,6 +8,7 @@ import {
   formatAuditTime,
   metadataSummary,
   moduleLabel,
+  isWithinAuditPeriod,
 } from "../src/audit/query.js";
 
 const NOW = new Date("2026-11-15T03:00:00.000Z");
@@ -110,4 +111,18 @@ test("aksi stok dan laporan kehilangan punya label Indonesia", () => {
     metadataSummary({ role: "CREW", quantity: 3, nested: { a: 1 } }),
     "Jumlah: 3 · Role: CREW",
   );
+});
+
+// Filter periode klien untuk layar Audit Pusat (endpoint audit-logs tanpa filter tanggal).
+test("isWithinAuditPeriod memakai tanggal Jakarta, bukan UTC", () => {
+  // 14 Nov 18:00Z = 15 Nov 01:00 WIB → masih hari ini.
+  assert.equal(isWithinAuditPeriod("2026-11-14T18:00:00.000Z", "TODAY", NOW), true);
+  // 14 Nov 16:59Z = 14 Nov 23:59 WIB → kemarin.
+  assert.equal(isWithinAuditPeriod("2026-11-14T16:59:00.000Z", "TODAY", NOW), false);
+  assert.equal(isWithinAuditPeriod("2026-11-09T05:00:00.000Z", "7D", NOW), true);
+  assert.equal(isWithinAuditPeriod("2026-11-08T05:00:00.000Z", "7D", NOW), false);
+  assert.equal(isWithinAuditPeriod("2026-10-17T05:00:00.000Z", "30D", NOW), true);
+  assert.equal(isWithinAuditPeriod("2026-10-16T05:00:00.000Z", "30D", NOW), false);
+  assert.equal(isWithinAuditPeriod("2020-01-01T05:00:00.000Z", "ALL", NOW), true);
+  assert.equal(isWithinAuditPeriod(null, "ALL", NOW), false);
 });

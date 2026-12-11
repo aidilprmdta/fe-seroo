@@ -7,6 +7,7 @@ import {
   summarizeIncidents,
   findIncident,
   reviewBadge,
+  reviewNoteError,
 } from '../src/waste/incidents.js';
 
 const wasteRecords = [
@@ -82,6 +83,14 @@ test('findIncident mencari berdasarkan kind dan id', () => {
   assert.equal(findIncident(records, INCIDENT_KIND.LOSS, 'l1').reason, 'Rusak');
   assert.equal(findIncident(records, INCIDENT_KIND.WASTE, 'l1'), null);
   assert.equal(findIncident({}, INCIDENT_KIND.LOSS, 'l1'), null);
+});
+
+test('reviewNoteError hanya mewajibkan catatan saat menolak', () => {
+  assert.equal(reviewNoteError('CONFIRMED', ''), null);
+  assert.equal(reviewNoteError('CONFIRMED', undefined), null);
+  assert.match(reviewNoteError('REJECTED', '   '), /wajib diisi/);
+  assert.equal(reviewNoteError('REJECTED', 'Tidak ada saksi'), null);
+  assert.match(reviewNoteError('PENDING', 'x'), /tidak valid/);
 });
 
 test('reviewBadge memetakan status review ke label & tone', () => {

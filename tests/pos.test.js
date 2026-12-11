@@ -226,11 +226,11 @@ test("POS API verifyQris memanggil endpoint verify-qris dengan orderId ter-encod
     },
   });
 
-  const result = await api.verifyQris("outlet / a", "ord / 123", { notes: "Mutasi BCA" });
+  const result = await api.verifyQris("outlet / a", "ord / 123", "123456789012");
 
   assert.equal(calls[0].path, "/api/v1/outlets/outlet%20%2F%20a/orders/ord%20%2F%20123/verify-qris");
   assert.equal(calls[0].options.method, "POST");
-  assert.deepEqual(calls[0].options.body, { notes: "Mutasi BCA" });
+  assert.deepEqual(calls[0].options.body, { referenceNumber: "123456789012" });
   assert.equal(result.order.paymentStatus, "LUNAS");
 });
 

@@ -121,6 +121,17 @@ export function buildAuditQuery({
   return params;
 }
 
+// Filter periode di sisi klien untuk layar yang tidak bisa memakai parameter
+// tanggal backend (audit pusat: `GET /audit-logs` hanya menerima resourceType).
+export function isWithinAuditPeriod(value, period = "TODAY", now = new Date()) {
+  if (!value) return false;
+  if (period === "ALL") return true;
+  const key = jakartaDateKey(value);
+  const today = jakartaDateKey(now);
+  const startOffset = period === "7D" ? -6 : period === "30D" ? -29 : 0;
+  return key >= addDaysToKey(today, startOffset) && key <= today;
+}
+
 export function moduleLabel(resourceType) {
   const found = AUDIT_MODULES.find((item) => item.value === resourceType);
   return found ? found.label : resourceType || "Aktivitas";

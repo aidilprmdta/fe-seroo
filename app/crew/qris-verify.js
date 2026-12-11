@@ -22,7 +22,6 @@ import Input from '../../src/components/Input';
 import BaseButton from '../../src/components/BaseButton';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
-import ScreenFrame from '../../src/components/ScreenFrame';
 import AppShell from '../../src/components/AppShell';
 import Notice from '../../src/components/Notice';
 import Modal from '../../src/components/Modal';
@@ -43,6 +42,10 @@ export default function CrewQrisVerifyScreen() {
   const [error, setError] = useState(null);
   const [verifyTarget, setVerifyTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [referenceNumber, setReferenceNumber] = useState('');
+  const [notReceivedTarget, setNotReceivedTarget] = useState(null);
+  const [notReceivedNote, setNotReceivedNote] = useState('');
+  const [submittingNotReceived, setSubmittingNotReceived] = useState(false);
 
   const getApi = useCallback(() => {
     return createOrdersApi({ request: createApiRequestWrapper(apiRequest) });
@@ -82,14 +85,20 @@ export default function CrewQrisVerifyScreen() {
 
   const handleVerify = useCallback((order) => {
     setVerifyTarget(order);
+    setReferenceNumber('');
     setError(null);
   }, []);
 
   const confirmVerify = useCallback(async () => {
     if (!verifyTarget) return;
+    const rrn = referenceNumber.trim();
+    if (!/^\d{6,24}$/.test(rrn)) {
+      setError('Nomor referensi (RRN) wajib diisi, 6-24 digit dari struk atau mutasi QRIS.');
+      return;
+    }
     setSubmitting(true);
     try {
-      await getApi().verifyQris(outletId, verifyTarget.id);
+      await getApi().verifyQris(outletId, verifyTarget.id, rrn);
       setVerifyTarget(null);
       loadOrders();
       Alert.alert('Berhasil', 'Pembayaran QRIS telah diverifikasi.');
@@ -98,10 +107,29 @@ export default function CrewQrisVerifyScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [verifyTarget, outletId, getApi, loadOrders]);
+  }, [verifyTarget, referenceNumber, outletId, getApi, loadOrders]);
+
+  const confirmNotReceived = useCallback(async () => {
+    if (!notReceivedTarget) return;
+    setSubmittingNotReceived(true);
+    try {
+      await getApi().markPaymentNotReceived(outletId, notReceivedTarget.id, {
+        notes: notReceivedNote.trim() || undefined,
+      });
+      setNotReceivedTarget(null);
+      setNotReceivedNote('');
+      loadOrders();
+      Alert.alert('Tercatat', 'Pembayaran ditandai belum diterima dan keluar dari antrean verifikasi.');
+    } catch (err) {
+      setError(err?.message || 'Status pembayaran gagal diubah.');
+    } finally {
+      setSubmittingNotReceived(false);
+    }
+  }, [notReceivedTarget, notReceivedNote, outletId, getApi, loadOrders]);
 
   const pendingOrders = orders.filter(
-    (order) => order.paymentStatus === 'PENDING_RECONCILIATION',
+    (order) =>
+      order.paymentStatus === 'PENDING_RECONCILIATION' || order.paymentStatus === 'BELUM_LUNAS',
   );
 
   return (
@@ -151,7 +179,12 @@ export default function CrewQrisVerifyScreen() {
                         : ''}
                     </Text>
                   </View>
-                  <Badge label="PENDING" variant="warning" />
+                  <Badge
+                    label={
+                      order.paymentStatus === 'BELUM_LUNAS' ? 'BELUM DIBAYAR' : 'PENDING'
+                    }
+                    variant={order.paymentStatus === 'BELUM_LUNAS' ? 'danger' : 'warning'}
+                  />
                 </View>
                 <View style={styles.itemList}>
                   {order.items?.map((item, idx) => (
@@ -161,13 +194,51 @@ export default function CrewQrisVerifyScreen() {
                     </View>
                   ))}
                 </View>
+                {/* Figma 23 · Verifikasi pembayaran: alokasi per metode + peringatan sebelum menandai lunas. */}
+                <View style={styles.allocation}>
+                  <Text style={styles.allocationTitle}>ALOKASI PEMBAYARAN</Text>
+                  {(order.payments || []).map((payment, idx) => (
+                    <View key={payment.id || idx} style={styles.allocationRow}>
+                      <Text style={styles.allocationLabel}>
+                        {payment.paymentMethod === 'CASH' ? 'Tunai' : 'QRIS'}
+                      </Text>
+                      <Text style={styles.allocationValue}>
+                        Rp {formatRupiah(payment.amount)}
+                      </Text>
+                    </View>
+                  ))}
+                  <View style={styles.allocationRow}>
+                    <Text style={styles.allocationLabel}>Total</Text>
+                    <Text style={styles.allocationTotal}>Rp {formatRupiah(order.total)}</Text>
+                  </View>
+                </View>
+                <Text style={styles.policyText}>
+                  Pastikan nominal QRIS sama dengan alokasi pembayaran. Jangan tandai lunas sebelum
+                  transaksi ditemukan di aplikasi merchant.
+                </Text>
                 <View style={styles.rowActions}>
                   <TouchableOpacity
                     style={[styles.action, styles.actionPrimary]}
                     onPress={() => handleVerify(order)}
                   >
-                    <Text style={[styles.actionText, styles.actionPrimaryText]}>Verifikasi QRIS</Text>
+                    <Text style={[styles.actionText, styles.actionPrimaryText]}>
+                      Konfirmasi diterima
+                    </Text>
                   </TouchableOpacity>
+                  {order.paymentStatus === 'PENDING_RECONCILIATION' ? (
+                    <TouchableOpacity
+                      style={[styles.action, styles.actionDanger]}
+                      onPress={() => {
+                        setNotReceivedTarget(order);
+                        setNotReceivedNote('');
+                        setError(null);
+                      }}
+                    >
+                      <Text style={[styles.actionText, styles.actionDangerText]}>
+                        Belum diterima
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               </Card>
             ))
@@ -203,6 +274,58 @@ export default function CrewQrisVerifyScreen() {
           <Text style={styles.modalSub}>
             Tandakan pembayaran order ini sebagai lunas? Pembayaran akan masuk ke rekap outlet.
           </Text>
+          <Input
+            label="Nomor referensi (RRN)"
+            value={referenceNumber}
+            onChangeText={setReferenceNumber}
+            keyboardType="number-pad"
+            placeholder="Contoh: 123456789012"
+            maxLength={24}
+          />
+          <Text style={styles.modalSub}>
+            Ambil RRN dari struk atau mutasi aplikasi merchant. Verifikasi ditolak bila kosong.
+          </Text>
+        </Modal>
+
+        <Modal
+          visible={!!notReceivedTarget}
+          onClose={() => setNotReceivedTarget(null)}
+          title="Belum diterima / nominal tidak sesuai"
+          subtitle={`Order #${notReceivedTarget?.orderNumber || ''}`}
+          footer={
+            <View style={styles.modalActions}>
+              <View style={styles.modalActionItem}>
+                <BaseButton
+                  label="Batal"
+                  variant="secondary"
+                  onPress={() => setNotReceivedTarget(null)}
+                  fullWidth
+                />
+              </View>
+              <View style={styles.modalActionItem}>
+                <BaseButton
+                  label="Tandai belum diterima"
+                  variant="danger"
+                  onPress={confirmNotReceived}
+                  loading={submittingNotReceived}
+                  disabled={submittingNotReceived}
+                  fullWidth
+                />
+              </View>
+            </View>
+          }
+        >
+          <Text style={styles.modalSub}>
+            Order akan berstatus belum lunas dan keluar dari antrean verifikasi QRIS. Periksa
+            kembali di aplikasi merchant sebelum transaksi ditutup.
+          </Text>
+          <Input
+            label="Catatan (opsional)"
+            value={notReceivedNote}
+            onChangeText={setNotReceivedNote}
+            placeholder="Contoh: nominal QRIS 12.000 tidak ditemukan"
+            maxLength={500}
+          />
         </Modal>
       </ScrollView>
     </AppShell>
@@ -250,6 +373,48 @@ const styles = StyleSheet.create({
     color: colors.light.primary,
   },
   rowActions: { flexDirection: 'row', gap: spacing.sm },
+  // Figma 23 · Verifikasi pembayaran: alokasi per metode sebelum konfirmasi.
+  allocation: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.light.surfaceSecondary,
+    gap: spacing.xs,
+  },
+  allocationTitle: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 9,
+    letterSpacing: 0.6,
+    color: colors.light.textSecondary,
+  },
+  allocationRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  allocationLabel: {
+    ...typography.fontFamily.regular,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textSecondary,
+  },
+  allocationValue: {
+    ...typography.fontFamily.medium,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textPrimary,
+  },
+  allocationTotal: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.maroon,
+  },
+  policyText: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.light.textSecondary,
+    marginTop: spacing.sm,
+  },
+  actionDanger: { backgroundColor: colors.light.dangerSurface },
+  actionDangerText: { color: colors.light.danger },
   action: {
     flex: 1,
     paddingVertical: spacing.sm,

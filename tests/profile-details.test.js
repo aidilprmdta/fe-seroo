@@ -38,13 +38,14 @@ test('roleLabel dan rolePermissionNote memetakan role', () => {
 test('buildProfileRows memakai outlet aktif dan status password', () => {
   const rows = buildProfileRows({ user, selection: { activeOutletId: 'outlet-b', activeRole: 'OWNER_MITRA' } });
   const byKey = Object.fromEntries(rows.map((row) => [row.key, row.value]));
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 8);
+  assert.equal(byKey.outlet, 'Seroo Panam (Testing Fixture)');
+  assert.equal(byKey.role, 'Owner Mitra');
+  assert.match(byKey.hakAkses, /Akses baca/);
+  assert.equal(byKey.membership, '2 outlet');
   assert.equal(byKey.name, 'Aidil Permada');
   assert.equal(byKey.email, 'aidil@seroo.local');
-  assert.equal(byKey.role, 'Owner Mitra');
-  assert.equal(byKey.outlet, 'Seroo Panam (Testing Fixture)');
   assert.equal(byKey.code, 'SR-PANAM');
-  assert.equal(byKey.outlets, '2 outlet');
   assert.equal(byKey.password, 'Sesuai kebijakan');
 
   const mustChange = buildProfileRows({
@@ -58,5 +59,5 @@ test('buildProfileRows memakai outlet aktif dan status password', () => {
 
   const empty = buildProfileRows();
   assert.equal(empty[0].value, '-');
-  assert.equal(empty[5].value, '0 outlet');
+  assert.equal(empty[3].value, '0 outlet');
 });

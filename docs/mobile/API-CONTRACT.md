@@ -198,10 +198,10 @@ Semua endpoint berikut memerlukan session aktif dan membership `ADMIN_PUSAT` yan
 | Method | Path | Perilaku |
 |---|---|---|
 | GET | `/api/v1/admin/accounts?page=1&pageSize=50` | Daftar akun berhalaman dengan nama, email, status, role, dan outlet |
-| GET | `/api/v1/admin/outlets` | Daftar outlet aktif untuk penetapan akun; `?includeInactive=true` mengembalikan semua outlet (dipakai layar Manajemen Outlet) |
+| GET | `/api/v1/admin/outlets` | Daftar outlet aktif untuk penetapan akun; tiap baris menyertakan `membershipCount`; `?includeInactive=true` mengembalikan semua outlet (dipakai layar Manajemen Outlet) |
 | POST | `/api/v1/admin/accounts` | Membuat Owner Mitra, Manager, atau Crew dengan satu membership outlet aktif |
 | PATCH | `/api/v1/admin/accounts/:userId/status` | Mengubah status menggunakan `{ "isActive": boolean }` |
-| POST | `/api/v1/admin/accounts/:userId/reset-password` | Reset password role Owner Mitra, Manager, atau Crew; mencabut semua session; mewajibkan perubahan password |
+| POST | `/api/v1/admin/accounts/:userId/reset-password` | Reset password role Owner Mitra, Manager, atau Crew; mencabut semua session; mewajibkan perubahan password. Body `{ reason }` wajib (4–500 karakter) dan disimpan pada metadata audit `PASSWORD_RESET` |
 | POST | `/api/v1/admin/outlets` | Membuat outlet baru (`code`, `name`, `address`); kode unik; tercatat `OUTLET_CREATED` |
 | PATCH | `/api/v1/admin/outlets/:outletId` | Mengubah `name`, `address`, atau `isActive`; tercatat `OUTLET_UPDATED` / `OUTLET_DEACTIVATED` |
 | GET | `/api/v1/admin/audit-logs?page=1&pageSize=50` | Audit log seluruh outlet untuk `ADMIN_PUSAT`, termasuk `action`, `resourceType`, dan `outletId` opsional |
@@ -252,11 +252,13 @@ Jangan simpan password sementara ke state persisten atau log. Hapus dari tampila
 | POST | `/api/v1/outlets/:outletId/orders` | Implemented; server-calculated, immutable, idempotent order (Cash, QRIS, Split) |
 | GET | `/api/v1/outlets/:outletId/orders` | Implemented; list orders in authorized scope, filterable by `paymentStatus` |
 | GET | `/api/v1/outlets/:outletId/orders/:orderId` | Implemented; Order detail beserta statusHistory |
-| POST | `/api/v1/outlets/:outletId/orders/:orderId/verify-qris` | Implemented; Crew/Manager marks QRIS payment verified after checking merchant app |
+| POST | `/api/v1/outlets/:outletId/orders/:orderId/verify-qris` | Implemented; Crew/Manager marks QRIS payment verified after checking merchant app. Body wajib `referenceNumber` (RRN 6-24 digit) |
 | POST | `/api/v1/outlets/:outletId/orders/:orderId/cancel` | Implemented; Crew/Manager membatalkan pesanan (alasan wajib, audit statusHistory, penanganan waste/stok & refund pembayaran) |
 | POST | `/api/v1/outlets/:outletId/orders/:orderId/items/:itemId/cancel` | Implemented; pembatalan per item untuk pesanan belum lunas (alasan min 5 karakter, total & pembayaran QRIS pending disesuaikan). Pesanan LUNAS wajib pembatalan penuh |
 
 Order creation requires a stable UUID `clientTransactionId`, `recordedOffline`, `paymentMethod` (`CASH`, `QRIS`, or `SPLIT`), optional `payments` array (untuk split payment: `[{ paymentMethod, amount }]`), variant/add-on IDs, quantities, and the catalog price snapshots shown when the transaction was created. Unknown fields such as client total, role, or actor ID are rejected. Price snapshots are only compared for offline submissions; all totals and stored prices come from the backend catalog.
+
+Order creation juga memotong stok bahan sesuai resep varian (Keputusan Pra-UAT 05): setiap pemotongan menulis `StockMovement` tipe `OUT` dengan `referenceCode` nomor pesanan. Bila stok bahan tidak cukup, order ditolak `409 INSUFFICIENT_STOCK` dan tidak ada order maupun mutasi yang tersimpan.
 
 **Aturan Pembatalan Pesanan (Order Cancellation):**
 - Transaksi yang sudah tercatat **tidak pernah dihapus fisik dari database**, melainkan diperbarui statusnya menjadi `CANCELLED` dan diaudit secara append-only.
@@ -274,7 +276,8 @@ Order creation requires a stable UUID `clientTransactionId`, `recordedOffline`, 
 - Pembayaran QRIS yang baru dibuat berstatus `PENDING_RECONCILIATION`.
 - Crew memeriksa mutasi/pembayaran melalui aplikasi merchant resmi di perangkat kasir.
 - Setelah dipastikan masuk, Crew menandai verifikasi via `POST /api/v1/outlets/:outletId/orders/:orderId/verify-qris`.
-- Sistem menyimpan `verifiedAt` (waktu verifikasi) dan `verifiedById` (pengguna kasir yang memverifikasi), lalu memperbarui status transaksi menjadi `LUNAS`.
+- Body wajib menyertakan `referenceNumber` (RRN dari struk/mutasi, 6-24 digit). Tanpa RRN, server menolak `400 VALIDATION_ERROR`.
+- Sistem menyimpan `referenceNumber`, `verifiedAt` (waktu verifikasi), dan `verifiedById` (pengguna kasir yang memverifikasi), lalu memperbarui status transaksi menjadi `LUNAS`.
 - Transaksi QRIS yang belum diverifikasi muncul di `unfinishedTransactions` saat closing preview Manager.
 - Tidak ada integrasi payment gateway otomatis untuk MVP.
 
@@ -521,7 +524,63 @@ EXPO_PUBLIC_API_URL=https://api.example.invalid
 
 For local development, use a reachable LAN address and HTTP only in a development build. Production builds require HTTPS. The example host is illustrative. Never place passwords, API keys, database credentials, or private signing secrets in `EXPO_PUBLIC_*` variables; public Expo variables are bundled into the application.
 
-## 10. Contract acceptance checklist
+## 10. Serah terima shift (implemented, previously undocumented)
+
+Sumber kode: `backend/src/shift-handover/routes.js`, di-mount di `/api/v1/outlets`. Model data memakai **outlet** sebagai tujuan serah terima: `currentOutlet` dan `nextOutlet` adalah id outlet (bukan id shift atau penerima). Detail shift, penerima, dan checklist dikirim sebagai teks bebas.
+
+| Endpoint | Akses | Body / query | Catatan |
+|---|---|---|---|
+| `GET /outlets/:outletId/requests` | Anggota outlet (CREW/MANAGER/OWNER/OWNER_MITRA) | `status?` (`PENDING`/`ACCEPTED`/`REJECTED`/`CONFIRMED`) | Daftar serah terima outlet, urut `handoverAt` menurun. Mengembalikan `crewName`, `summary`, `cashHandover`, `checklistAgenda`, `checklistService`, `notes`, `handoverAt`, `acceptedAt`, `rejectedAt` |
+| `GET /outlets/:outletId/requests/:handoverId` | Anggota outlet | - | Detail satu serah terima |
+| `POST /outlets/:outletId/request` | Anggota outlet | `currentOutlet`, `nextOutlet` (wajib, ≤64), `crewUserId?`, `crewName?`, `handoverAt?` (ISO), `summary?`, `cashHandover?` (≤200), `checklistAgenda?`, `checklistService?`, `notes?` (≤500) | Bila sudah ada serah terima `PENDING`/`ACCEPTED` untuk `nextOutlet` yang sama, server mengembalikan record yang ada (200) alih-alih membuat duplikat |
+| `PATCH /outlets/:outletId/requests/:handoverId` | MANAGER/OWNER/OWNER_MITRA | `status` (`ACCEPTED`/`REJECTED`), `notes?` (≤500) | Status `CONFIRMED` sudah disahkan tidak dapat diubah (400). `REJECTED` menyimpan alasan dan menambahkan catatan ke `notes` |
+
+Mobile memakai `mobile/src/api/handover.js` dan layar `mobile/app/handover.js`. Form Crew wajib mengisi `summary`; penolakan Manager wajib mengisi catatan (validasi UI; backend hanya membatasi panjang).
+
+## 11. Resep produk (AKTIF)
+
+`backend/src/recipes/routes.js` + `service.js` memakai `prisma.recipeItem`; model ini ditambahkan dan migration-nya sudah diterapkan.
+
+- `backend/prisma/schema.prisma`: `model RecipeItem` (`quantity Decimal(12,3)`, unique `[productVariantId, inventoryItemId]`, cascade ke `ProductVariant`, restrict ke `InventoryItem`) + back-relation `recipeItems`.
+- `backend/prisma/migrations/20261206090000_recipe_items/migration.sql`: additive (`CREATE TABLE` + unique index + 2 FK). Sudah dijalankan dengan `prisma migrate deploy` pada database dev lokal.
+- `backend/src/app.js`: route di-mount **bila** `prisma.recipeItem` tersedia (aman untuk clone baru sebelum `generate`), `RecipeError` ada di `app.onError`. Verifikasi: `GET /api/v1/recipes/ingredients` → `401` (ter-mount, butuh token), bukan `404`.
+- Mobile: `src/recipes/api.js` + layar `app/admin/recipes.js` + `tests/recipes.test.js`.
+
+Endpoint: `GET /recipes/ingredients`, `GET /recipes/variants/:variantId`, `PUT /recipes/variants/:variantId` (ADMIN_PUSAT, mengganti seluruh komposisi), `POST /recipes`, `DELETE /recipes/:id`. Aturan tulis: item duplikat ditolak, `quantity` > 0, bahan harus aktif.
+
+
+
+
+
+## 12. Master bahan baku (baru)
+
+Sumber kode: `backend/src/inventory/adminItemRoutes.js`, di-mount di `/api/v1/inventory-items`. Bahan baku bersifat **global** (tidak per outlet) dan dipakai stok, resep, waste, serta laporan kehilangan.
+
+| Endpoint | Akses | Body | Catatan |
+|---|---|---|---|
+| `GET /inventory-items` | semua role terautentikasi | - | Semua item termasuk nonaktif: `{ id, name, unit, isActive, createdAt }` |
+| `POST /inventory-items` | ADMIN_PUSAT | `{ name (2–120), unit (1–24) }` | Menolak `409 DUPLICATE_ITEM` bila sudah ada item aktif dengan nama sama (case-insensitive). Menulis audit `INVENTORY_ITEM_CREATED` |
+| `PATCH /inventory-items/:itemId` | ADMIN_PUSAT | `{ name?, unit?, isActive? }` | Minimal satu field. Menulis audit `INVENTORY_ITEM_UPDATED` |
+| `DELETE /inventory-items/:itemId` | ADMIN_PUSAT | - | Hapus permanen. Menolak `409 ITEM_IN_USE` bila item sudah dipakai stok outlet, mutasi stok, permintaan stok, permintaan stok outlet, catatan waste, laporan kehilangan, atau resep produk (pesan menyebut pemakaiannya). Menulis audit `INVENTORY_ITEM_DELETED` |
+
+Validasi murni ada di `backend/src/inventory/itemValidation.js` (diuji `backend/tests/inventory-item-validation.test.js`). Mobile memakai `mobile/src/api/inventory.js` (`listItems`, `createItem`, `updateItem`) dan layar `mobile/app/admin/ingredients.js`.
+
+## 13. Status pembayaran order: belum diterima (baru)
+
+Sumber kode: `backend/src/pos/routes.js` + `backend/src/pos/paymentState.js`. Enum `PaymentStatus` sudah punya `BELUM_LUNAS`, jadi tidak ada migration.
+
+`POST /api/v1/outlets/:outletId/orders/:orderId/payment-unconfirmed` — Crew/Manager outlet:
+
+- Body: `{ notes?: string (≤500) }`, strict.
+- Transisi hanya dari `PENDING_RECONCILIATION`; order `LUNAS` → `400 PAYMENT_ALREADY_VERIFIED`, order `CANCELLED` → `409 ORDER_CANCELLED`, status lain → `409 PAYMENT_STATE_CONFLICT`.
+- Dalam satu transaksi + financial lock: order → `BELUM_LUNAS`, seluruh baris `OrderPayment` QRIS yang `PENDING_RECONCILIATION` → `BELUM_LUNAS` (catatan ditambahkan, bukan mengganti), audit `PAYMENT_MARKED_NOT_RECEIVED`.
+- Diblokir bila closing harian/bulanan periode transaksi `CLOSED` → `400 PERIOD_CLOSED`.
+- Efek: transaksi keluar dari antrean verifikasi QRIS Crew dan tidak lagi dihitung lunas pada rekap.
+- Aturan status (untuk diuji tanpa DB) ada di `resolvePaymentNotReceived`, diuji `backend/tests/pos-payment-state.test.js`. Mobile memakai `createOrdersApi(...).markPaymentNotReceived` di `mobile/app/crew/qris-verify.js`.
+
+**Verifikasi ulang dari `BELUM_LUNAS`.** `POST /orders/:orderId/verify-qris` sekarang menerima order berstatus `BELUM_LUNAS` (dan baris QRIS `BELUM_LUNAS`) sehingga Crew bisa mengembalikan transaksi ke `LUNAS` bila bukti bayar ditemukan. Aturannya dipusatkan di `resolveQrisVerification` (`backend/src/pos/paymentState.js`), dipakai sebagai validasi sebelum lock dan di dalam transaksi, dan diuji untuk jalur pending, belum-lunas, lunas, non-QRIS, serta baris campuran yang tidak konsisten.
+
+## 14. Contract acceptance checklist
 
 Before implementing an API-connected mobile feature, confirm:
 

@@ -386,9 +386,10 @@ export class OrdersApi {
     const response = await this.request.get(path);
     return response.data;
   }
-  async verifyQris(outletId, orderId, verifiedById) {
+  async verifyQris(outletId, orderId, referenceNumber) {
+    // RRN wajib sejak Keputusan Pra-UAT 03; backend menolak tanpa nomor referensi.
     const response = await this.request.post(`/outlets/${outletId}/orders/${orderId}/verify-qris`, {
-      verifiedById,
+      referenceNumber,
     });
     return response.data;
   }

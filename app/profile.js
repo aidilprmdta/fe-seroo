@@ -14,7 +14,6 @@ import {
   buildProfileRows,
   profileInitials,
   roleLabel,
-  rolePermissionNote,
 } from '../src/profile/details';
 import { confirmAction } from '../src/lib/confirm';
 
@@ -40,6 +39,26 @@ export default function ProfileScreen() {
     (user?.memberships || []).find((m) => m.outletId === selection?.activeOutletId)?.outletName ||
     'Outlet';
   const rows = buildProfileRows({ user, selection });
+  // Figma 68:2: pemilik melihat ringkasan kepemilikan, bukan penugasan operasional.
+  const ownerRows = [
+    { key: 'outlet', label: 'Outlet milik', value: outletLabel },
+    { key: 'hakAkses', label: 'Hak akses', value: 'Ringkasan dan laporan read-only' },
+    { key: 'transaksi', label: 'Transaksi', value: 'Hanya outlet yang dimiliki' },
+    {
+      key: 'jaringan',
+      label: 'Data jaringan',
+      value: 'Tidak memiliki akses agregat seluruh jaringan',
+    },
+  ];
+  const visibleRows = isOwner ? ownerRows : rows;
+  // Figma 68:153: Owner Pusat melihat ruang lingkup kewenangan, bukan penugasan outlet.
+  const adminRows = [
+    { key: 'master', label: 'Master menu', value: 'Kelola katalog brand' },
+    { key: 'harga', label: 'Harga', value: 'Kelola harga resmi' },
+    { key: 'akun', label: 'Akun', value: 'Buat dan kelola akun' },
+    { key: 'membership', label: 'Membership', value: 'Tetapkan akses outlet' },
+  ];
+  const cardRows = isAdmin ? adminRows : visibleRows;
 
   const handleChangePassword = useCallback(() => {
     router.push(ROUTES.changePassword);
@@ -60,7 +79,13 @@ export default function ProfileScreen() {
       navRole={navRole}
       active="profil"
       title="Profil akun"
-      subtitle={roleLabel(activeRole)}
+      subtitle={
+        isAdmin
+          ? 'Informasi akun dan kewenangan administrasi brand.'
+          : isOwner
+            ? 'Informasi pemilik dan outlet yang terhubung.'
+            : 'Informasi akun dan outlet yang menjadi tanggung jawabmu.'
+      }
       roleLabel={roleLabel(activeRole)}
       outletLabel={outletLabel}
       scopeLabel={outletLabel}
@@ -73,24 +98,47 @@ export default function ProfileScreen() {
         <View style={styles.identityBody}>
           <Text style={styles.identityName}>{user?.name || 'Pengguna'}</Text>
           <Text style={styles.identityMeta}>{user?.email || '-'}</Text>
-          <Text style={styles.identityMeta}>
-            {roleLabel(activeRole)} · {outletLabel}
+          <Text style={styles.identityRole}>
+            {isAdmin ? `${roleLabel(activeRole).toUpperCase()} · GLOBAL` : roleLabel(activeRole)}
           </Text>
         </View>
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Detail akses</Text>
-        {rows.map((row) => (
-          <DetailRow key={row.key} label={row.label} value={row.value} />
+        <Text style={styles.cardTitle}>
+          {isAdmin
+            ? 'Ruang lingkup akun'
+            : isOwner
+              ? 'Kepemilikan & akses'
+              : 'Penugasan'}
+        </Text>
+        {cardRows.map((row) => (
+          <DetailRow key={row.label} label={row.label} value={row.value} />
         ))}
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Hak akses</Text>
-        <Text style={styles.cardNote}>{rolePermissionNote(activeRole)}</Text>
+        <Text style={styles.cardTitle}>
+          {isAdmin ? 'Batas akses keuangan' : isOwner ? 'Batas kewenangan' : 'Keamanan akun'}
+        </Text>
+        <Text style={styles.cardNote}>
+          {isAdmin
+            ? 'Akun pusat mengelola brand dan akun, bukan agregat laporan keuangan outlet. Data keuangan dilihat oleh Owner Mitra sesuai outlet miliknya.'
+            : isOwner
+              ? 'Tidak dapat mencatat transaksi, mengubah stok, mengedit pengeluaran, atau mengubah keanggotaan outlet dari akun ini.'
+              : 'Role dan membership outlet diatur administrator. Pastikan outlet aktif benar sebelum melakukan koreksi transaksi atau stok.'}
+        </Text>
+        {isAdmin ? (
+          <BaseButton
+            label="Keamanan akun"
+            onPress={handleChangePassword}
+            fullWidth
+            variant="secondary"
+            size="lg"
+          />
+        ) : null}
         <BaseButton
-          label="Keluar"
+          label="Keluar dari akun"
           onPress={handleLogout}
           fullWidth
           variant="danger"
@@ -100,12 +148,14 @@ export default function ProfileScreen() {
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Aksi</Text>
-        <ListItem
-          title="Ubah Password"
-          subtitle="Ganti password saat ini"
-          leading={<Icon name="key-outline" size={18} />}
-          onPress={handleChangePassword}
-        />
+        {isAdmin ? null : (
+          <ListItem
+            title="Ubah Password"
+            subtitle="Ganti password saat ini"
+            leading={<Icon name="key-outline" size={18} />}
+            onPress={handleChangePassword}
+          />
+        )}
         <ListItem
           title="Pusat bantuan"
           subtitle="FAQ dan panduan akun"
@@ -125,8 +175,8 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   avatar: {
-    width: 72,
-    height: 72,
+    width: 54,
+    height: 54,
     borderRadius: radii.full,
     backgroundColor: colors.light.surfaceMuted,
     alignItems: 'center',
@@ -135,7 +185,7 @@ const styles = StyleSheet.create({
   avatarText: {
     ...typography.fontFamily.bold,
     fontWeight: typography.weights.bold,
-    fontSize: typography.sizes.xxl,
+    fontSize: 16,
     color: colors.light.maroon,
   },
   identityBody: { flex: 1, gap: spacing.xs },
@@ -149,6 +199,13 @@ const styles = StyleSheet.create({
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.sm,
     color: colors.light.textSecondary,
+  },
+  // Figma HP (64:607): role tampil maroon tebal di bawah email.
+  identityRole: {
+    ...typography.fontFamily.bold,
+    fontWeight: typography.weights.bold,
+    fontSize: 10,
+    color: colors.light.maroon,
   },
   card: { gap: spacing.sm },
   cardTitle: {

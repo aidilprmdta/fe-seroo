@@ -22,8 +22,10 @@ export function createAdminApi({ request }) {
       const response = await request.patch(`/admin/accounts/${userId}/status`, data);
       return response.data;
     },
-    async resetAccountPassword(userId) {
-      const data = await request.post(`/admin/accounts/${userId}/reset-password`);
+    async resetAccountPassword(userId, reason) {
+      const data = await request.post(`/admin/accounts/${userId}/reset-password`, {
+        reason,
+      });
       return data;
     },
     async createOutlet(data) {

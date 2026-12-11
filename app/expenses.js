@@ -1,6 +1,7 @@
 // ExpensesScreen — pengeluaran: list, create, koreksi, batalkan, audit
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/auth/AuthContext';
 import { navRoleForRole } from '../src/auth/routePolicy';
@@ -8,12 +9,10 @@ import { createExpensesApi } from '../src/api/expenses';
 import { createApiRequestWrapper } from '../src/api/api';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
 import Card from '../src/components/Card';
-import ListItem from '../src/components/ListItem';
 import Input from '../src/components/Input';
 import BaseButton from '../src/components/BaseButton';
 import Badge from '../src/components/Badge';
 import EmptyState from '../src/components/EmptyState';
-import ScreenFrame from '../src/components/ScreenFrame';
 import AppShell from '../src/components/AppShell';
 import Notice from '../src/components/Notice';
 import Modal from '../src/components/Modal';
@@ -123,6 +122,7 @@ function toIsoDate(dateKey) {
 }
 
 export default function ExpensesScreen() {
+  const router = useRouter();
   const { user, selection, apiRequest } = useAuth();
   const outletId = selection.activeOutletId;
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection.activeRole;
@@ -142,6 +142,7 @@ export default function ExpensesScreen() {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayKey());
   const [description, setDescription] = useState('');
+  const [fundingSource, setFundingSource] = useState('DARI_LACI_KASIR');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -192,8 +193,15 @@ export default function ExpensesScreen() {
   }, [getApi]);
 
   useEffect(() => {
-    loadExpenses();
-    loadCategories();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      loadExpenses();
+      loadCategories();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadExpenses, loadCategories]);
 
   const handleCreate = useCallback(async () => {
@@ -210,9 +218,11 @@ export default function ExpensesScreen() {
         amount: String(Number(amount)),
         expenseDate: toIsoDate(date),
         description: description.trim() || undefined,
+        fundingSource,
       });
       setAmount('');
       setDescription('');
+      setFundingSource('DARI_LACI_KASIR');
       setDate(todayKey());
       await loadExpenses();
       setModal('success');
@@ -225,7 +235,7 @@ export default function ExpensesScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [categoryId, amount, date, description, outletId, getApi, loadExpenses]);
+  }, [categoryId, amount, date, description, fundingSource, outletId, getApi, loadExpenses]);
 
   const openEdit = useCallback((expense) => {
     setTarget(expense);
@@ -258,18 +268,24 @@ export default function ExpensesScreen() {
         description: editForm.description.trim(),
         reason: editForm.reason.trim(),
       });
-      setModal('success');
-      setSuccessState({
-        title: 'Koreksi pengeluaran berhasil',
-        message: 'Perubahan nominal dan catatan sudah tercatat di riwayat audit.',
+      setModal(null);
+      // Hasil koreksi ditampilkan sebagai layar sendiri, bukan modal sukses.
+      router.replace({
+        pathname: '/expense-result',
+        params: {
+          kind: 'corrected',
+          category: target?.category?.name || '',
+          previousAmount: String(target?.amount ?? ''),
+          newAmount: String(Number(editForm.amount)),
+          reason: editForm.reason.trim(),
+        },
       });
-      await loadExpenses();
     } catch (err) {
       setError(err?.message || 'Koreksi gagal.');
     } finally {
       setSubmitting(false);
     }
-  }, [editForm, target, outletId, getApi, loadExpenses]);
+  }, [editForm, target, outletId, getApi, router]);
 
   const openCancel = useCallback((expense) => {
     setTarget(expense);
@@ -290,18 +306,22 @@ export default function ExpensesScreen() {
         clientTransactionId: uuidv4(),
         reason: cancelReason.trim(),
       });
-      setModal('success');
-      setSuccessState({
-        title: 'Pengeluaran berhasil dibatalkan',
-        message: 'Catatan berstatus dibatalkan dan tidak lagi dihitung pada rekap aktif.',
+      setModal(null);
+      router.replace({
+        pathname: '/expense-result',
+        params: {
+          kind: 'cancelled',
+          category: target?.category?.name || '',
+          amount: String(target?.amount ?? ''),
+          reason: cancelReason.trim(),
+        },
       });
-      await loadExpenses();
     } catch (err) {
       setError(err?.message || 'Pembatalan gagal.');
     } finally {
       setSubmitting(false);
     }
-  }, [target, cancelReason, outletId, getApi, loadExpenses]);
+  }, [target, cancelReason, outletId, getApi, router]);
 
   const openAudit = useCallback(async (expense) => {
     setTarget(expense);
@@ -549,29 +569,105 @@ export default function ExpensesScreen() {
       <Modal
         visible={modal === 'edit'}
         onClose={() => setModal(null)}
-        title="Koreksi Pengeluaran"
-        subtitle="Perubahan akan tercatat di audit log."
-        footer={<BaseButton label="Simpan Koreksi" onPress={handleEdit} loading={submitting} fullWidth size="lg" />}
+        title="Koreksi pengeluaran"
+        subtitle="Perubahan nominal atau keterangan memerlukan alasan."
+        footer={
+          <View style={styles.modalFooter}>
+            <BaseButton label="Simpan koreksi" onPress={handleEdit} loading={submitting} fullWidth size="lg" />
+            <Text style={styles.modalHint}>
+              Periksa kembali nilai dan alasan sebelum menyimpan.
+            </Text>
+          </View>
+        }
       >
         <View style={styles.modalContent}>
           {error && <Notice message={error} type="error" />}
-          <Input label="Nominal" value={editForm.amount} onChangeText={(v) => setEditForm({ ...editForm, amount: v })} keyboardType="numeric" />
-          <Input label="Tanggal" value={editForm.date} onChangeText={(v) => setEditForm({ ...editForm, date: v })} keyboardType="numeric" />
-          <Input label="Deskripsi" value={editForm.description} onChangeText={(v) => setEditForm({ ...editForm, description: v })} />
-          <Input label="Alasan koreksi" value={editForm.reason} onChangeText={(v) => setEditForm({ ...editForm, reason: v })} />
+          <View style={styles.modalPanel}>
+            <Text style={styles.modalPanelTitle}>
+              {target?.category?.name || 'Pengeluaran'}
+            </Text>
+            <Text style={styles.modalPanelText}>
+              Nominal tercatat: Rp {formatRupiah(target?.amount)}
+            </Text>
+          </View>
+          <Input
+            label="Tanggal"
+            value={editForm.date}
+            onChangeText={(v) => setEditForm({ ...editForm, date: v })}
+            placeholder="YYYY-MM-DD"
+            keyboardType="numeric"
+          />
+          <Input label="Nominal baru" value={editForm.amount} onChangeText={(v) => setEditForm({ ...editForm, amount: v })} keyboardType="numeric" />
+          <Input label="Keterangan baru" value={editForm.description} onChangeText={(v) => setEditForm({ ...editForm, description: v })} />
+          <Input label="Alasan koreksi (wajib)" value={editForm.reason} onChangeText={(v) => setEditForm({ ...editForm, reason: v })} />
+          <View style={styles.modalPanel}>
+            <Text style={styles.modalPanelText}>
+              Nominal lama tetap tercatat pada riwayat audit.
+            </Text>
+          </View>
         </View>
       </Modal>
 
       <Modal
         visible={modal === 'cancel'}
         onClose={() => setModal(null)}
-        title="Batalkan Pengeluaran"
-        subtitle="Pengeluaran akan berstatus CANCELLED."
-        footer={<BaseButton label="Batalkan Pengeluaran" onPress={handleCancel} loading={submitting} fullWidth size="lg" variant="danger" />}
+        title="Batalkan pengeluaran"
+        subtitle="Masukkan alasan sebelum membatalkan catatan."
+        footer={
+          <View style={styles.modalFooter}>
+            <BaseButton
+              label="Konfirmasi pembatalan"
+              onPress={handleCancel}
+              loading={submitting}
+              fullWidth
+              size="lg"
+              variant="outline"
+            />
+            <BaseButton
+              label="Kembali"
+              onPress={() => setModal(null)}
+              fullWidth
+              size="lg"
+              variant="secondary"
+            />
+          </View>
+        }
       >
         <View style={styles.modalContent}>
           {error && <Notice message={error} type="error" />}
-          <Input label="Alasan" value={cancelReason} onChangeText={setCancelReason} placeholder="Contoh: input ganda" />
+          <View style={styles.modalPanel}>
+            <View style={styles.rowBetween}>
+              <Badge
+                label={target?.status === 'ACTIVE' ? 'Aktif' : 'Dibatalkan'}
+                variant={target?.status === 'ACTIVE' ? 'success' : 'danger'}
+              />
+              <Text style={styles.modalPanelTitle}>
+                Rp {formatRupiah(target?.amount)}
+              </Text>
+            </View>
+            <Text style={styles.modalPanelText}>
+              {target?.category?.name || '-'} · {formatDateTime(target?.expenseDate)}
+            </Text>
+          </View>
+          <Input
+            label="Alasan pembatalan (wajib)"
+            value={cancelReason}
+            onChangeText={setCancelReason}
+            placeholder="Tuliskan alasan pembatalan yang jelas..."
+            multiline
+            numberOfLines={3}
+          />
+          <Text style={styles.modalHintLeft}>
+            Alasan akan tersimpan pada audit log.
+          </Text>
+          <View style={styles.modalPanel}>
+            <Text style={styles.modalPanelTitle}>Dampak tindakan</Text>
+            <Text style={styles.modalPanelText}>
+              Catatan tidak dihapus. Status berubah menjadi Dibatalkan di riwayat
+              perubahan tetap tersimpan. Dampak pada rekap mengikuti aturan pembukuan
+              yang berlaku.
+            </Text>
+          </View>
         </View>
       </Modal>
 
@@ -605,11 +701,11 @@ export default function ExpensesScreen() {
       <Modal
         visible={modal === 'create'}
         onClose={() => setModal(null)}
-        title="Catat Pengeluaran"
-        subtitle="Catatan pengeluaran outlet dan jejak koreksinya."
+        title="Catat pengeluaran"
+        subtitle="Catat tanggal kejadian, kategori, dan nominal. Pengeluaran masuk ke rekap."
         footer={
           <BaseButton
-            label="Simpan Pengeluaran"
+            label="Simpan pengeluaran"
             onPress={handleCreate}
             loading={submitting}
             fullWidth
@@ -619,6 +715,13 @@ export default function ExpensesScreen() {
       >
         <View style={styles.modalContent}>
           {error ? <Notice message={error} type="error" /> : null}
+          <Input
+            label="Tanggal / waktu kejadian"
+            value={date}
+            onChangeText={setDate}
+            placeholder="YYYY-MM-DD"
+            keyboardType="numeric"
+          />
           <Text style={styles.label}>Kategori</Text>
           <View style={styles.chipRow}>
             {Array.isArray(categories) && categories.length > 0 ? (
@@ -650,25 +753,42 @@ export default function ExpensesScreen() {
             )}
           </View>
           <Input
-            label="Jumlah (Rp)"
+            label="Nominal (wajib)"
             value={amount}
             onChangeText={setAmount}
-            placeholder="0"
+            placeholder="Masukkan nominal rupiah"
             keyboardType="numeric"
           />
           <Input
-            label="Tanggal"
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            keyboardType="numeric"
-          />
-          <Input
-            label="Deskripsi"
+            label="Keterangan"
             value={description}
             onChangeText={setDescription}
-            placeholder="Keterangan pengeluaran"
+            placeholder="Opsional"
           />
+          <View style={styles.fundingBox}>
+            <Text style={styles.modalPanelText}>Sumber dana (Keputusan Pra-UAT 07)</Text>
+            <View style={styles.fundingOptions}>
+              <BaseButton
+                label="Dari laci kasir"
+                variant={fundingSource === 'DARI_LACI_KASIR' ? 'primary' : 'secondary'}
+                onPress={() => setFundingSource('DARI_LACI_KASIR')}
+              />
+              <BaseButton
+                label="Transfer bank Owner"
+                variant={fundingSource === 'TRANSFER_BANK_OWNER' ? 'primary' : 'secondary'}
+                onPress={() => setFundingSource('TRANSFER_BANK_OWNER')}
+              />
+            </View>
+            <Text style={styles.modalPanelText}>
+              Hanya pengeluaran dari laci yang mengurangi kas saat closing. Transfer bank tetap
+              tercatat sebagai biaya outlet.
+            </Text>
+          </View>
+          <View style={styles.modalPanel}>
+            <Text style={styles.modalPanelText}>
+              Koreksi atau pembatalan harus memakai alasan. Data lama tetap tersimpan di audit log.
+            </Text>
+          </View>
         </View>
       </Modal>
 
@@ -694,7 +814,7 @@ export default function ExpensesScreen() {
                 />
                 <BaseButton
                   label="Batalkan pengeluaran"
-                  variant="danger"
+                  variant="outline"
                   size="lg"
                   fullWidth
                   onPress={() => {
@@ -728,13 +848,19 @@ export default function ExpensesScreen() {
               />
               <Text style={styles.modalText}>{formatDateTime(detail.createdAt)}</Text>
             </View>
-            <Text style={styles.detailId}>ID: {detail.id}</Text>
-
             <Text style={styles.detailLabel}>Nominal pengeluaran</Text>
             <Text style={styles.detailAmount}>Rp {formatRupiah(detail.amount)}</Text>
 
             <Text style={styles.detailSection}>Informasi pengeluaran</Text>
             <DetailRow label="Kategori" value={detail.category?.name || '-'} />
+            <DetailRow
+              label="Sumber dana"
+              value={
+                detail.fundingSource === 'TRANSFER_BANK_OWNER'
+                  ? 'Transfer bank Owner (tidak memotong laci)'
+                  : 'Dari laci kasir'
+              }
+            />
             <DetailRow label="Keterangan" value={detail.description || '-'} />
             <DetailRow label="Dicatat oleh" value={detail.createdBy?.name || '-'} />
             <DetailRow
@@ -766,6 +892,11 @@ export default function ExpensesScreen() {
                 </View>
               ))
             )}
+
+            <Text style={styles.detailPolicy}>
+              Catatan tidak dihapus. Koreksi dan pembatalan wajib menyertakan alasan dan tetap
+              tersimpan pada audit log.
+            </Text>
           </View>
         ) : null}
       </Modal>
@@ -996,6 +1127,8 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.primary,
   },
+  fundingBox: { gap: spacing.xs, paddingVertical: spacing.xs },
+  fundingOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   modalFooter: { gap: spacing.sm },
   successText: {
     ...typography.fontFamily.regular,
@@ -1009,10 +1142,35 @@ const styles = StyleSheet.create({
     color: colors.light.textSecondary,
     textAlign: 'center',
   },
-  detailContent: { padding: spacing.md, gap: spacing.sm },
-  detailId: {
+  modalHintLeft: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.xs,
+    color: colors.light.textSecondary,
+  },
+  // Panel ringkasan/peringatan di dalam modal (Figma: kartu soft di atas form).
+  modalPanel: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  modalPanelTitle: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textPrimary,
+  },
+  modalPanelText: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.light.textSecondary,
+  },
+  detailContent: { padding: spacing.md, gap: spacing.sm },
+  detailPolicy: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 16,
     color: colors.light.textSecondary,
   },
   detailLabel: {

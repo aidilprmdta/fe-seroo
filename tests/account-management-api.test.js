@@ -65,14 +65,16 @@ test("Admin account API covers paginated reads, creation, and status changes", a
     : requests[3].options.body;
   assert.deepEqual(statusBody, { isActive: false });
 
-  const reset = await api.resetPassword("user/1");
+  const reset = await api.resetPassword("user/1", "Karyawan lupa password");
   assert.equal(reset.temporaryPassword, "random-password-from-server");
   assert.equal(
     requests[4].path,
     "/api/v1/admin/accounts/user%2F1/reset-password",
   );
   assert.equal(requests[4].options.method, "POST");
-  assert.equal(requests[4].options.body, undefined);
+  assert.deepEqual(requests[4].options.body, {
+    reason: "Karyawan lupa password",
+  });
 });
 
 test("Admin account API rejects malformed server responses", async () => {
@@ -95,7 +97,7 @@ test("Admin account API rejects malformed server responses", async () => {
       error.code === "INVALID_RESPONSE",
   );
   await assert.rejects(
-    () => api.resetPassword("user-1"),
+    () => api.resetPassword("user-1", "Alasan uji"),
     (error) =>
       error instanceof AdminAccountApiError &&
       error.code === "INVALID_RESPONSE",

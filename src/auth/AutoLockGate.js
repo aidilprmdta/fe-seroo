@@ -2,6 +2,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { useCallback, useEffect, useRef } from "react";
 import { useAuth } from "./AuthContext";
 import { shouldAutoLock, AUTO_LOCK_TIMEOUT_MS } from "./autoLockPolicy";
+import { reportSessionState } from "./sessionStatus";
 import { colors, spacing } from "../theme/tokens";
 
 if (__DEV__) {
@@ -16,6 +17,7 @@ export default function AutoLockGate({ children }) {
     lockForInactivity,
     unlockWithLogin,
     logout,
+    apiRequest,
   } = useAuth();
   const lastActivityRef = useRef(Date.now());
   const backgroundAtRef = useRef(null);
@@ -58,6 +60,9 @@ export default function AutoLockGate({ children }) {
     const subscription = AppState.addEventListener("change", (nextState) => {
       if (nextState === "background" || nextState === "inactive") {
         backgroundAtRef.current = Date.now();
+        if (status === "authenticated") {
+          void reportSessionState(apiRequest, "BACKGROUND");
+        }
         return;
       }
       if (nextState === "active" && backgroundAtRef.current) {
@@ -79,10 +84,13 @@ export default function AutoLockGate({ children }) {
           markActivity();
         }
         backgroundAtRef.current = null;
+        if (status === "authenticated") {
+          void reportSessionState(apiRequest, "FOREGROUND");
+        }
       }
     });
     return () => subscription.remove();
-  }, [lockForInactivity, markActivity]);
+  }, [lockForInactivity, markActivity, apiRequest, status]);
 
   const handleLogout = useCallback(async () => {
     await logout();

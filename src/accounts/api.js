@@ -73,9 +73,9 @@ export function createAdminAccountApi({ request }) {
       return data;
     },
 
-    async resetPassword(userId) {
+    async resetPassword(userId, reason) {
       const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}/reset-password`;
-      const data = await request(path, { method: "POST" });
+      const data = await request(path, { method: "POST", body: { reason } });
       if (
         !data ||
         typeof data.temporaryPassword !== "string" ||

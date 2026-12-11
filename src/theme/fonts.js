@@ -29,27 +29,23 @@ export const FONT = {
   displayItalic: 'Figtree_700Bold_Italic',
 };
 
-export function useSerooFonts() {
-  if (
-    typeof useExpoFonts !== 'function' ||
-    !Figtree_400Regular ||
-    !Figtree_700Bold
-  ) {
-    return [true, null];
-  }
+const FONT_MAP = {
+  [FONT.regular]: Figtree_400Regular,
+  [FONT.medium]: Figtree_500Medium,
+  [FONT.semibold]: Figtree_600SemiBold,
+  [FONT.bold]: Figtree_700Bold,
+  [FONT.display]: Figtree_700Bold,
+  [FONT.displayItalic]: Figtree_700Bold_Italic,
+};
 
-  try {
-    const result = useExpoFonts({
-      [FONT.regular]: Figtree_400Regular,
-      [FONT.medium]: Figtree_500Medium,
-      [FONT.semibold]: Figtree_600SemiBold,
-      [FONT.bold]: Figtree_700Bold,
-      [FONT.display]: Figtree_700Bold,
-      [FONT.displayItalic]: Figtree_700Bold_Italic,
-    });
-    return result;
-  } catch {
-    return [true, null];
-  }
+// Hook dipilih sekali di module scope: paket font atau expo-font tidak selalu ada,
+// dan memilih di dalam render membuat urutan hook berubah (melanggar rules-of-hooks).
+const useFonts =
+  typeof useExpoFonts === 'function' && Figtree_400Regular && Figtree_700Bold
+    ? useExpoFonts
+    : () => [true, null];
+
+export function useSerooFonts() {
+  return useFonts(FONT_MAP);
 }
 

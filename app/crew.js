@@ -29,13 +29,6 @@ export default function CrewScreen() {
   const [stats, setStats] = useState({ transactionCount: 0, totalSales: '0', truncated: false });
   const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-
-  // Jam berjalan: sumber waktu perangkat, diperbarui tiap 30 detik.
-  useEffect(() => {
-    const ticker = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(ticker);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,11 +68,6 @@ export default function CrewScreen() {
     return () => { cancelled = true; };
   }, [ordersApi, outlet?.outletId, user?.id, selection?.activeOutletId]);
 
-  const shiftClock = now.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
   return (
     <AppShell
       navRole="crew"
@@ -94,7 +82,17 @@ export default function CrewScreen() {
         <View style={styles.shiftBadge}>
           <Text style={styles.shiftBadgeText}>SHIFT BERJALAN</Text>
         </View>
-        <Text style={styles.shiftTitle}>Shift berjalan · {shiftClock}</Text>
+        <Text style={styles.shiftTitle}>Shift Pagi / Sore · sesuai penugasan</Text>
+        <View style={styles.shiftFooter}>
+          <Text style={styles.shiftNote}>Jam mengikuti jadwal outlet/mitra</Text>
+          <TouchableOpacity
+            onPress={() => router.push(ROUTES.handover)}
+            accessibilityRole="button"
+            accessibilityLabel="Buka serah terima shift"
+          >
+            <Text style={styles.shiftLink}>Serah terima →</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.metrics}>
@@ -175,6 +173,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.light.textPrimary,
     marginTop: spacing.xs,
+  },
+  shiftFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  shiftNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+    flexShrink: 1,
+  },
+  shiftLink: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.primary,
   },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
   metricCard: {

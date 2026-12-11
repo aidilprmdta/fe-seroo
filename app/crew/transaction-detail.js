@@ -1,7 +1,7 @@
 // CrewTransactionDetailScreen — Detail transaksi & pembayaran (terpisah)
 // Figma: 12 · Detail transaksi & pembayaran · Tablet · Prototype
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 import { createOrdersApi } from '../../src/api/orders';
@@ -12,8 +12,6 @@ import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
 import BaseButton from '../../src/components/BaseButton';
 import Badge from '../../src/components/Badge';
-import EmptyState from '../../src/components/EmptyState';
-import ScreenFrame from '../../src/components/ScreenFrame';
 import AppShell from '../../src/components/AppShell';
 import Notice from '../../src/components/Notice';
 
@@ -263,22 +261,26 @@ export default function CrewTransactionDetailScreen() {
       <Card style={styles.actionsCard}>
         <View style={styles.row}>
           {order?.id && (
+            <View style={{ flex: 1 }}>
+              <BaseButton
+                label="Lihat Struk"
+                onPress={() =>
+                  router.push({ pathname: '/crew/receipt-preview', params: { orderId: order.id } })
+                }
+                fullWidth
+                size="lg"
+              />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
             <BaseButton
-              label="Lihat Struk"
-              onPress={() =>
-                router.push({ pathname: '/crew/receipt-preview', params: { orderId: order.id } })
-              }
+              label="Kembali ke riwayat"
+              variant="secondary"
+              onPress={() => router.push('/crew/orders')}
               fullWidth
               size="lg"
             />
-          )}
-          <BaseButton
-            label="Kembali ke riwayat"
-            variant="secondary"
-            onPress={() => router.push('/crew/orders')}
-            fullWidth
-            size="lg"
-          />
+          </View>
         </View>
       </Card>
     </AppShell>

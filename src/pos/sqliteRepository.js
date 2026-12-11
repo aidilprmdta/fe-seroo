@@ -58,6 +58,11 @@ export function createSqliteRepository(openDatabaseAsync) {
             `ALTER TABLE pos_order_outbox ADD COLUMN next_retry_at TEXT`,
           );
         }
+        if (!columns.some((column) => column.name === "resolution_note")) {
+          await database.execAsync(
+            `ALTER TABLE pos_order_outbox ADD COLUMN resolution_note TEXT`,
+          );
+        }
           return database;
         })
         .catch((error) => {
@@ -144,6 +149,53 @@ export function createSqliteRepository(openDatabaseAsync) {
         "SESSION_ENDED_REVIEW",
       );
       return result.changes ?? 0;
+    },
+
+    // Keputusan Pra-UAT 10/11: Manager bisa mengulang sinkron setelah menu
+    // diaktifkan kembali, atau menandai transaksi selesai secara manual.
+    async retryNow({ clientTransactionId, ownerUserId, outletId }) {
+      const database = await getDatabase();
+      const result = await database.runAsync(
+        `UPDATE pos_order_outbox
+         SET status = 'queued', error_code = NULL, next_retry_at = NULL, updated_at = ?
+         WHERE client_transaction_id = ? AND owner_user_id = ? AND outlet_id = ?
+           AND status = 'needs_review'`,
+        new Date().toISOString(),
+        clientTransactionId,
+        ownerUserId,
+        outletId,
+      );
+      return result.changes ?? 0;
+    },
+
+    async resolveManually({ clientTransactionId, ownerUserId, outletId, note }) {
+      const database = await getDatabase();
+      const result = await database.runAsync(
+        `UPDATE pos_order_outbox
+         SET status = 'synced', error_code = 'RESOLVED_MANUALLY',
+             resolution_note = ?, next_retry_at = NULL, updated_at = ?
+         WHERE client_transaction_id = ? AND owner_user_id = ? AND outlet_id = ?
+           AND status = 'needs_review'`,
+        note,
+        new Date().toISOString(),
+        clientTransactionId,
+        ownerUserId,
+        outletId,
+      );
+      return result.changes ?? 0;
+    },
+
+    // Keputusan Pra-UAT 12: antrean offline maksimal 24 jam sebelum wajib sinkron.
+    async oldestPendingCreatedAt({ ownerUserId, outletId }) {
+      const database = await getDatabase();
+      const row = await database.getFirstAsync(
+        `SELECT MIN(created_at) AS oldest FROM pos_order_outbox
+         WHERE owner_user_id = ? AND outlet_id = ?
+           AND status IN ('queued', 'syncing', 'retryable_failure', 'needs_review')`,
+        ownerUserId,
+        outletId,
+      );
+      return row?.oldest ?? null;
     },
 
     async update(record) {

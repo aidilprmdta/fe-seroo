@@ -22,6 +22,9 @@ export const ROUTES = {
   adminAudit: "/admin/audit",
   adminDashboard: "/admin/dashboard",
   adminOutlets: "/admin/outlets",
+  adminRecipes: "/admin/recipes",
+  adminIngredients: "/admin/ingredients",
+  adminAccountCreated: "/admin/account-created",
   notifications: "/notifications",
   inventory: "/inventory",
   waste: "/waste",
@@ -29,11 +32,15 @@ export const ROUTES = {
   inventoryDetail: "/inventory-detail",
   lossReports: "/loss-reports",
   stockRequests: "/stock-requests",
+  stockRequestDetail: "/stock-request-detail",
+  handover: "/handover",
   expenses: "/expenses",
+  expenseResult: "/expense-result",
   reports: "/reports",
   reportExport: "/report-export",
   cashFlow: "/cash-flow",
   closings: "/closings",
+  closingResult: "/closing-result",
   forgotPassword: "/auth/bantuan-reset-password",
   changePassword: "/auth/ganti-password",
   cooldown: "/auth/cooldown",
@@ -236,7 +243,7 @@ export function isAllowedRoute(pathname, memberships, context) {
       membership.role === context?.activeRole
     );
   }
-  if (pathname === ROUTES.stockRequests) {
+  if (pathname === ROUTES.stockRequests || pathname === ROUTES.stockRequestDetail || pathname === ROUTES.handover) {
     const membership = getSelectedMembership(
       memberships,
       context?.activeOutletId,
@@ -261,9 +268,12 @@ export function isAllowedRoute(pathname, memberships, context) {
   }
   if (
     pathname === ROUTES.adminAccounts ||
+    pathname === ROUTES.adminAccountCreated ||
     pathname === ROUTES.adminAudit ||
     pathname === ROUTES.adminDashboard ||
-    pathname === ROUTES.adminOutlets
+    pathname === ROUTES.adminOutlets ||
+    pathname === ROUTES.adminRecipes ||
+    pathname === ROUTES.adminIngredients
   ) {
     const membership =
       getSelectedMembership(memberships, context?.activeOutletId) ||
@@ -272,9 +282,11 @@ export function isAllowedRoute(pathname, memberships, context) {
   }
   if (
     pathname === ROUTES.expenses ||
+    pathname === ROUTES.expenseResult ||
     pathname === ROUTES.reports ||
     pathname === ROUTES.reportExport ||
     pathname === ROUTES.closings ||
+    pathname === ROUTES.closingResult ||
     pathname === ROUTES.outletMembers
   ) {
     const membership = getSelectedMembership(

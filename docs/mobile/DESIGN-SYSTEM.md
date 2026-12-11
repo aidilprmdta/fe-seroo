@@ -39,7 +39,7 @@ Gunakan skala konsisten, misalnya kelipatan 4 dp: 4, 8, 12, 16, 20, 24, 32.
 
 ## 4. Typography
 
-- Gunakan font sistem React Native terlebih dahulu.
+- Font resmi: **Figtree** (`src/theme/fonts.js`) — 400/500/600/700 + 700 italic, diakses lewat `typography.fontFamily.*`, bukan nama font literal. Diputuskan tetap Figtree: Barlow Condensed yang dipakai frame Figma **tidak** diikuti (keputusan pengguna), jadi tipografi ini bukan penyimpangan yang perlu ditutup lagi.
 - Hierarki: page title, section title, body, label, helper/error text.
 - Hindari teks kecil untuk angka POS dan nilai uang.
 - Nilai uang gunakan formatter terpusat dengan format Rupiah.
@@ -55,7 +55,51 @@ Gunakan semantic tokens, bukan menanam warna literal di banyak komponen.
 - `success`, `warning`, `danger`, `info`
 - `border`, `divider`
 
-Status harus dibantu label teks seperti “Menunggu”, “Disetujui”, “Ditolak”, bukan warna saja. Warna brand final ditentukan setelah aset resmi Seroo diberikan.
+Status harus dibantu label teks seperti “Menunggu”, “Disetujui”, “Ditolak”, bukan warna saja.
+
+### 5.1 Palet brand (frame “Brand palette · Seroo Red Gold”)
+
+| Swatch Figma | Hex | Token |
+|---|---|---|
+| Seroo Red | `#A90D16` | `primary` (+ `danger`) |
+| Maroon | `#480808` | `maroon`, `dangerText` |
+| Ink | `#29211E` | `ink`, `textPrimary` |
+| Muted | `#76665A` | `muted`, `secondary`, `textSecondary` |
+| Cream | `#F6F2ED` | `background` |
+| Soft | `#F2E9DD` | `surfaceMuted`, `accent`, `goldLight`, `dangerSurface` |
+| White | `#FFFFFF` | `surface`, `onPrimary` |
+| — | `#D8BFA2` | `goldBorder` (garis di permukaan maroon) |
+
+Semua nilai di atas sudah identik dengan `src/theme/colors.js` (dicek ulang 7 Des 2026). Satu-satunya warna literal di luar `src/theme` adalah `#000` pada CSS struk cetak (`app/crew/receipt-preview.js`) karena printer termal membutuhkan hitam murni; SplashIntro dan komponen lain memakai token.
+
+### 5.2 Radius
+
+Token `radii`: `sm 6`, `md 10`, `lg 14`, `xl 16`, `xxl 20`, `full 9999`. Pill filter/segmented memakai `borderRadius: 17` dengan tinggi 34 (frame filter Audit & Inbox), jadi 17 dipakai sebagai nilai pill, bukan token baru.
+
+Token mati `navBg`, `textDisabled`, dan `borderMuted` sudah dihapus (0 pemakaian di `app/`+`src/`), dan `divider` disamakan dengan nada hangat palet `#E8DCCB` (sebelumnya abu-abu dingin `#E4E8E5` yang tidak ada di palet). `borderLight` masih menjadi alias `border` dan tinggal 1 pemakaian.
+
+### 5.3 Komponen dari frame `52:8` (09 · Design System & Dev Handoff)
+
+Frame `52:8` sudah diekspor jadi PNG (sebelumnya terblokir) sehingga spesifikasi komponennya bisa dibandingkan. Isi frame: `00 Handoff Overview`, `01 Brand Tokens`, `03 Device Specs`, `04 Role Handoff` (matriks akses + daftar open decisions + prioritas), `10 Button Components`, `11 Status Badge Components`, `12 Text Field Components`, `13 Navigation Components`, `15 Developer Handoff Notes`, `16 Catalog Audit · Pending Final Data`.
+
+**Button** (`10 Button Components`, 164x44, label 12px, 6 state):
+
+| State | Figma | Kode sekarang |
+|---|---|---|
+| primary default | Seroo Red `#A90D16`, label putih | `BaseButton variant="primary"`, sama |
+| primary disabled | latar soft, label muted | latar `#D9D0C7` + border `#E8DCCD` + label `textSecondary` (`disabledSurface`) |
+| secondary default | latar putih + border gold `#D8BFA2`, label Ink | sama setelah penyelarasan (`surface` + `goldBorder`) |
+| secondary disabled | latar soft, label muted | sama dengan primary disabled |
+| danger default | maroon `#480808`, label putih | sama setelah penyelarasan |
+| danger disabled | latar soft, label muted | sama dengan primary disabled |
+
+Ukuran `BaseButton size="sm"` (44px, radius 6, label 12) identik dengan tombol 164x44 di frame. `PrimaryButton` (dipakai layar admin) juga memakai border gold untuk varian sekunder. State disabled memakai satu spesifikasi untuk semua varian (latar `#D9D0C7`, border `#E8DCCD`, label Muted) di `BaseButton` maupun `PrimaryButton`; saat `loading` tombol tetap memakai warna variannya supaya progres terbaca, dan varian dasarnya tetap dikenali dari border. Spesifikasi disabled ini juga dipakai frame `134:1389`.
+
+**Status Badge** (`11 Status Badge Components`, tinggi 24, label `Tersedia` / `Menipis` / `Habis` / `Menunggu` / `Selesai`). Figma memakai latar soft (cream) untuk Tersedia, Menipis, Menunggu, Selesai dan latar merah muda untuk Habis. Kode sekarang memakai `Badge` semantik (`success` hijau, `warning` amber, `danger` merah) karena status stok/pesanan/closing memerlukan pembeda warna yang lebih tegas. **Diputuskan tetap warna semantik** (keputusan pengguna), jadi perbedaan ini final, bukan backlog: mengganti `successSurface` global akan mengubah badge di seluruh layar.
+
+**Text Field** (`12 Text Field Components`, 300x76 termasuk label; state error menambah pesan jadi 92; state disabled berlatar cream + placeholder muted). `src/components/Input.js` sudah sesuai: field 44px, radius 10, border `#E8DCCB`, error border `danger` + `errorText`, disabled `surfaceSecondary`.
+
+**Navigation Item** (`13 Navigation Components`, 116x42, state aktif memberi latar). `AppShell` memakai item nav dengan latar `surfaceMuted` untuk item aktif; ukuran mengikuti sidebar/tab bar per breakpoint.
 
 ## 6. Komponen dasar yang disarankan
 

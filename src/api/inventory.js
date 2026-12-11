@@ -1,7 +1,22 @@
-import { createApiClient } from './api.js';
-
 export function createInventoryApi({ request }) {
   return {
+    // Master bahan baku global (Admin Pusat); bukan stok per outlet.
+    async listItems() {
+      const data = await request.get('/inventory-items');
+      return data?.data?.items || [];
+    },
+    async createItem(payload) {
+      const response = await request.post('/inventory-items', payload);
+      return response?.data?.item ?? null;
+    },
+    async updateItem(itemId, payload) {
+      const response = await request.patch(`/inventory-items/${itemId}`, payload);
+      return response?.data?.item ?? null;
+    },
+    async deleteItem(itemId) {
+      const response = await request.delete(`/inventory-items/${itemId}`);
+      return response?.data ?? null;
+    },
     async getStock(outletId, params = {}) {
       const query = new URLSearchParams(params).toString();
       const path = query ? `/outlets/${outletId}/stocks?${query}` : `/outlets/${outletId}/stocks`;

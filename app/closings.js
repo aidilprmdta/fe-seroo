@@ -4,8 +4,10 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, A
 import Icon from '../src/components/Icon';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
 import { navRoleForRole } from '../src/auth/routePolicy';
+import { monthlyClosingStats } from '../src/lib/calendar';
 import { createClosingsApi } from '../src/api/closings';
 import { createReportsApi } from '../src/api/reports';
 import { createApiRequestWrapper } from '../src/api/api';
@@ -13,6 +15,7 @@ import { createReportPdf, createReportXlsx } from '../src/lib/reportFiles';
 import { downloadExportFile, mimeTypeForKind } from '../src/lib/exportStorage';
 import { closingExportQuery } from '../src/lib/closingExport';
 import { colors, spacing, typography, radii } from '../src/theme/tokens';
+import { useResponsive } from '../src/theme/responsive';
 import Card from '../src/components/Card';
 import ListItem from '../src/components/ListItem';
 import Input from '../src/components/Input';
@@ -83,6 +86,10 @@ export default function ClosingsScreen() {
   const activeRole = user?.memberships?.find((m) => m.outletId === outletId)?.role || selection.activeRole;
   const isOwner = activeRole === 'OWNER_MITRA' || activeRole === 'OWNER';
   const canPerformClosing = activeRole === 'MANAGER';
+  const { isTablet } = useResponsive();
+  // Figma 26:929: Owner Mitra di HP read-only — status closing + unduh laporan.
+  const ownerPhone = isOwner && !isTablet;
+  const router = useRouter();
   const navRole = navRoleForRole(activeRole);
   const roleLabel = activeRole || 'MANAGER';
   const outletLabel =
@@ -91,7 +98,6 @@ export default function ClosingsScreen() {
 
   const [closings, setClosings] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
-  const [mode, setMode] = useState('cash'); // cash | actual
   const [periodKey, setPeriodKey] = useState(todayKey);
   const [openData, setOpenData] = useState({ openingCash: '' });
   const [actualCash, setActualCash] = useState('');
@@ -106,6 +112,13 @@ export default function ClosingsScreen() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [exportTarget, setExportTarget] = useState(null);
   const [exporting, setExporting] = useState(null); // 'pdf' | 'xlsx'
+  const [closeSheet, setCloseSheet] = useState(false);
+  const [monthlyOpen, setMonthlyOpen] = useState(false);
+  const [monthlySubmitting, setMonthlySubmitting] = useState(false);
+  const [monthlyPreview, setMonthlyPreview] = useState(null);
+  const [monthlyPreviewLoading, setMonthlyPreviewLoading] = useState(false);
+  const [monthlyNote, setMonthlyNote] = useState('');
+  const [reopenPicker, setReopenPicker] = useState(false);
   const [outboxSummary, setOutboxSummary] = useState({
     waitingSyncCount: 0,
     needsReviewCount: 0,
@@ -128,7 +141,7 @@ export default function ClosingsScreen() {
     } catch {
       // Abaikan jika database outbox belum siap
     }
-  }, [outletId, user?.id]);
+  }, [outletId, user]);
 
   const loadClosings = useCallback(async () => {
     try {
@@ -144,7 +157,13 @@ export default function ClosingsScreen() {
   }, [outletId, checkPendingOutbox]);
 
   useEffect(() => {
-    loadClosings();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadClosings();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadClosings]);
 
   const handleOpenCash = useCallback(async () => {
@@ -196,6 +215,7 @@ export default function ClosingsScreen() {
       setActualCash('');
       setDifferenceReason('');
       setSuccess(`Closing periode ${periodKey} tersimpan.`);
+      setCloseSheet(false);
       loadClosings();
     } catch (err) {
       setError(err?.message || 'Closing gagal disimpan.');
@@ -207,6 +227,72 @@ export default function ClosingsScreen() {
     setReopenReason('');
     setError(null);
   }, []);
+
+  // Closing bulanan memakai periodKey "YYYY-MM" (Backend: getMonthlyRange).
+  const monthKey = String(periodKey || '').trim().slice(0, 7);
+
+  const handleMonthlyClose = useCallback(async () => {
+    setError(null);
+    setSuccess(null);
+    if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+      setError('Isi periode harian (YYYY-MM-DD) agar bulan closing dapat ditentukan.');
+      return;
+    }
+    setMonthlySubmitting(true);
+    try {
+      const closingsApi = createClosingsApi({ request: createApiRequestWrapper(apiRequest) });
+      const result = await closingsApi.createClosing(outletId, {
+        clientTransactionId: uuidv4(),
+        closingType: 'MONTHLY',
+        periodKey: monthKey,
+        ...(monthlyNote.trim() ? { notes: monthlyNote.trim() } : {}),
+      });
+      setMonthlyOpen(false);
+      loadClosings();
+      router.replace({
+        pathname: '/closing-result',
+        params: {
+          kind: 'monthly-closed',
+          periodKey: monthKey,
+          closingId: result?.record?.id || '',
+          at: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      setError(err?.message || 'Closing bulanan gagal disimpan.');
+    } finally {
+      setMonthlySubmitting(false);
+    }
+  }, [monthKey, monthlyNote, outletId, loadClosings, apiRequest, router]);
+
+  const loadMonthlyPreview = useCallback(async () => {
+    if (!/^\d{4}-\d{2}$/.test(monthKey)) return;
+    setMonthlyPreviewLoading(true);
+    try {
+      const closingsApi = createClosingsApi({ request: createApiRequestWrapper(apiRequest) });
+      const data = await closingsApi.getClosingPreview(outletId, {
+        type: 'MONTHLY',
+        periodKey: monthKey,
+      });
+      setMonthlyPreview(data?.data || null);
+    } catch {
+      // Ringkasan nominal gagal dimuat bukan alasan memblokir closing; nilainya tampil sebagai Rp 0.
+      setMonthlyPreview(null);
+    } finally {
+      setMonthlyPreviewLoading(false);
+    }
+  }, [monthKey, outletId, apiRequest]);
+
+  const openMonthlyReview = useCallback(() => {
+    setMonthlyNote('');
+    setMonthlyPreview(null);
+    setError(null);
+    setSuccess(null);
+    setMonthlyOpen(true);
+    loadMonthlyPreview();
+  }, [loadMonthlyPreview]);
+
+  const monthStats = monthlyClosingStats({ closings, monthKey });
 
   const [cashReviewTarget, setCashReviewTarget] = useState(null);
   const [cashReviewNote, setCashReviewNote] = useState('');
@@ -258,14 +344,25 @@ export default function ClosingsScreen() {
         reason: reopenReason.trim(),
       });
       Alert.alert('Berhasil', 'Closing berhasil dibuka kembali.');
+      const reopenedKey = reopenTarget.periodKey;
+      const reopenedReason = reopenReason.trim();
       setReopenTarget(null);
       loadClosings();
+      router.replace({
+        pathname: '/closing-result',
+        params: {
+          kind: 'reopened',
+          periodKey: reopenedKey,
+          reason: reopenedReason,
+          at: new Date().toISOString(),
+        },
+      });
     } catch (err) {
       setError(err?.message || 'Reopen closing gagal.');
     } finally {
       setReopening(false);
     }
-  }, [reopenReason, reopenTarget, outletId, loadClosings]);
+  }, [reopenReason, reopenTarget, outletId, loadClosings, router, apiRequest]);
 
   // Ekspor laporan periode closing (Figma 06 · Export controls): PDF/Excel
   // memakai generator laporan yang sama dengan layar Laporan keuangan.
@@ -334,13 +431,28 @@ export default function ClosingsScreen() {
   }, [periodKey, outletId]);
 
   const exportQuery = closingExportQuery(exportTarget || closings[0]);
+  const closedClosings = closings.filter((c) => c.status === 'CLOSED');
+  const latestStatus = closings[0]?.status;
+  const reopenedCount = closings.filter((c) => c.status === 'REOPENED').length;
 
   return (
     <AppShell
       navRole={navRole}
       active="closing"
-      title="Closing harian dan bulanan"
-      subtitle={isOwner ? "Memantau riwayat closing dan rekap selisih kas outlet." : "Periksa selisih kas sebelum periode ditutup."}
+      title={
+        ownerPhone
+          ? 'Closing & ekspor laporan'
+          : isOwner
+            ? 'Closing harian dan bulanan'
+            : 'Closing & Reopen'
+      }
+      subtitle={
+        ownerPhone
+          ? 'Pantau status closing dan unduh laporan outlet yang terhubung.'
+          : isOwner
+            ? 'Memantau riwayat closing dan rekap selisih kas outlet.'
+            : 'Closing dilakukan Manager. Tanggal tertunda tetap dapat ditutup dengan catatan.'
+      }
       roleLabel={roleLabel}
       outletLabel={outletLabel}
       scopeLabel={outletLabel}
@@ -351,7 +463,8 @@ export default function ClosingsScreen() {
         {error && <Notice message={error} type="error" />}
         {!error && success && <Notice message={success} type="success" />}
 
-        {closings[0] &&
+        {!ownerPhone &&
+          closings[0] &&
           (closings[0].status === 'REOPENED' || Number(closings[0].unfinishedCount) > 0) && (
             <Notice
               type="warning"
@@ -363,7 +476,7 @@ export default function ClosingsScreen() {
             />
           )}
 
-        {outboxSummary.totalUnresolved > 0 && (
+        {!ownerPhone && outboxSummary.totalUnresolved > 0 && (
           <Notice
             type="warning"
             message={
@@ -376,42 +489,200 @@ export default function ClosingsScreen() {
           />
         )}
 
-        {/* Mode selector */}
-        <View style={styles.modeRow}>
-          <TouchableOpacity
-            style={[styles.modeBtn, mode === 'cash' && styles.modeBtnActive]}
-            onPress={() => {
-              setMode('cash');
-              setError(null);
-              setSuccess(null);
-            }}
-          >
-            <Icon
-              name="cash-outline"
-              size={14}
-              color={mode === 'cash' ? colors.light.onPrimary : colors.light.textSecondary}
+        {ownerPhone ? (
+          <>
+            {/* Figma HP (26:929): status closing + bilah belum final + unduh laporan. */}
+            <Card style={styles.formCard}>
+              <Text style={styles.cardTitle}>Status closing</Text>
+              {[
+                {
+                  label: 'Closing harian',
+                  value:
+                    latestStatus === 'CLOSED'
+                      ? 'Sudah closing'
+                      : latestStatus === 'REOPENED'
+                        ? 'Dibuka kembali'
+                        : 'Belum closing',
+                },
+                {
+                  label: 'Closing bulanan',
+                  value: monthStats.closedDays > 0 ? 'Sudah closing' : 'Belum closing',
+                },
+                {
+                  label: 'Pemeriksaan ulang',
+                  value: reopenedCount > 0 ? `${reopenedCount} periode` : 'Tidak ada data',
+                },
+              ].map((row) => (
+                <View key={row.label}>
+                  <View style={styles.ownerStatusRow}>
+                    <Text style={styles.ownerStatusLabel}>{row.label}</Text>
+                    <Text
+                      style={[
+                        styles.ownerStatusValue,
+                        row.value === 'Tidak ada data' && styles.ownerStatusValueMuted,
+                      ]}
+                    >
+                      {row.value}
+                    </Text>
+                  </View>
+                  <View style={styles.ownerStatusDivider} />
+                </View>
+              ))}
+            </Card>
+
+            {closings.length > 0 && latestStatus !== 'CLOSED' && (
+              <View style={styles.notFinalBar}>
+                <Text style={styles.notFinalText}>BELUM CLOSING — BUKAN LAPORAN FINAL</Text>
+              </View>
+            )}
+
+            <Card style={styles.formCard}>
+              <Text style={styles.cardTitle}>Unduh laporan</Text>
+              <Text style={styles.ownerExportHelper}>
+                Pilih periode dan status closing sebelum mengunduh.
+              </Text>
+              <View style={styles.ownerExportRow}>
+                <BaseButton
+                  label="PDF"
+                  onPress={() => handleExport('pdf')}
+                  loading={exporting === 'pdf'}
+                  disabled={!!exporting || !exportQuery}
+                  size="sm"
+                  variant="secondary"
+                />
+                <BaseButton
+                  label="EXCEL"
+                  onPress={() => handleExport('xlsx')}
+                  loading={exporting === 'xlsx'}
+                  disabled={!!exporting || !exportQuery}
+                  size="sm"
+                  variant="secondary"
+                />
+              </View>
+              <Text style={styles.ownerExportNote}>
+                Ekspor hanya untuk outlet yang dapat diakses Owner.
+              </Text>
+            </Card>
+          </>
+        ) : (
+          <>{/* Figma "08 · Manager · Closing dan Reopen": dua kartu berdampingan di tablet. */}
+            <View style={[styles.columns, !isTablet && styles.columnsStacked]}>
+          <Card style={[styles.formCard, styles.cardDaily]}>
+            <Text style={styles.cardTitle}>Closing harian</Text>
+            {closings[0]?.periodKey ? (
+              <Text style={styles.cardMeta}>Tanggal operasional · {closings[0].periodKey}</Text>
+            ) : null}
+            <View style={styles.cardHeadRow}>
+              <Text style={[styles.statusLine, closings[0]?.status === 'CLOSED' && styles.statusLineDone]}>
+                Status: {closings[0]?.status === 'CLOSED'
+                  ? 'Sudah closing'
+                  : closings[0]?.status === 'REOPENED'
+                    ? 'Dibuka kembali'
+                    : 'Belum closing'}
+              </Text>
+              <View style={[styles.pill, closings[0]?.status === 'CLOSED' && styles.pillDone]}>
+                <Text
+                  style={[
+                    styles.pillText,
+                    closings[0]?.status === 'CLOSED' && styles.pillTextDone,
+                  ]}
+                >
+                  {closings[0]?.status === 'CLOSED'
+                    ? 'SUDAH CLOSING'
+                    : closings[0]?.status === 'REOPENED'
+                      ? 'DIBUKA KEMBALI'
+                      : 'BELUM CLOSING'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.checkList}>
+              {[
+                {
+                  label: 'Transaksi tertunda',
+                  value:
+                    Number(closings[0]?.unfinishedCount) > 0
+                      ? `${closings[0].unfinishedCount} transaksi · Perlu tindak lanjut`
+                      : 'Tidak ada',
+                },
+                {
+                  label: 'Antrean lokal belum sinkron',
+                  value:
+                    outboxSummary.totalUnresolved > 0
+                      ? `${outboxSummary.totalUnresolved} pesanan`
+                      : 'Bersih',
+                },
+                {
+                  label: 'Selisih kas',
+                  value: closings[0]?.cashDifference
+                    ? `Rp ${formatRupiah(closings[0].cashDifference)} · Catat untuk diperiksa`
+                    : 'Tidak ada',
+                },
+                {
+                  label: 'Kas fisik',
+                  value: actualCash === '' ? 'Belum diisi' : `Rp ${formatRupiah(actualCash)}`,
+                },
+              ].map((row) => (
+                <View key={row.label} style={styles.checkRow}>
+                  <View style={styles.checkLine}>
+                    <Text style={styles.checkLabel}>{row.label}</Text>
+                    <Text style={styles.checkValue} numberOfLines={1}>
+                      {row.value}
+                    </Text>
+                  </View>
+                  <View style={styles.checkDivider} />
+                </View>
+              ))}
+            </View>
+
+            <Input
+              label="Catatan wajib jika ada transaksi tertunda / selisih"
+              value={differenceReason}
+              onChangeText={setDifferenceReason}
+              placeholder="Tulis tindak lanjut"
             />
-            <Text style={[styles.modeText, mode === 'cash' && styles.modeTextActive]}>
-              Pembukaan Kas
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.modeBtn, mode === 'actual' && styles.modeBtnActive]}
-            onPress={() => {
-              setMode('actual');
-              setError(null);
-              setSuccess(null);
-            }}
-          >
-            <Icon
-              name="wallet-outline"
-              size={14}
-              color={mode === 'actual' ? colors.light.onPrimary : colors.light.textSecondary}
+            <BaseButton
+              label="Selesaikan closing"
+              onPress={() => setCloseSheet(true)}
+              disabled={!canPerformClosing}
+              fullWidth
+              size="md"
             />
-            <Text style={[styles.modeText, mode === 'actual' && styles.modeTextActive]}>
-              Rekonsiliasi Kas
+          </Card>
+
+          <Card style={[styles.formCard, styles.cardMonthly]}>
+            <Text style={styles.cardTitle}>Closing bulanan</Text>
+            <Text style={styles.policyText}>
+              Sistem menampilkan hari yang belum closing. Bulanan tetap dapat ditutup dengan catatan.
             </Text>
-          </TouchableOpacity>
+            {(closings[0]?.status !== 'CLOSED' || Number(closings[0]?.unfinishedCount) > 0) && (
+              <View style={styles.pillWarn}>
+                <Text style={styles.pillWarnText}>ADA HARI BELUM CLOSING</Text>
+              </View>
+            )}
+            <BaseButton
+              label="Closing bulanan"
+              onPress={openMonthlyReview}
+              disabled={!canPerformClosing}
+              fullWidth
+              size="md"
+            />
+            <View style={styles.sectionDivider} />
+            <Text style={styles.cardSubTitle}>Reopen periode</Text>
+            <Text style={styles.guidanceText}>
+              Pilih tanggal closing dan tuliskan alasan pada langkah berikutnya.
+            </Text>
+            <Text style={styles.warnText}>
+              Laporan bulanan terkait akan ditandai perlu diperiksa ulang. Riwayat tetap tersimpan.
+            </Text>
+            <BaseButton
+              label="Buka kembali periode"
+              onPress={() => setReopenPicker(true)}
+              disabled={!canPerformClosing}
+              fullWidth
+              size="md"
+            />
+          </Card>
         </View>
 
         <Card style={styles.formCard}>
@@ -453,63 +724,33 @@ export default function ClosingsScreen() {
           )}
         </Card>
 
-        {mode === 'cash' ? (
-          <Card style={styles.formCard}>
-            <Text style={styles.sectionTitle}>Modal Awal (Cash Opening)</Text>
-            <DateField
-              label="Periode"
-              value={periodKey}
-              onChange={setPeriodKey}
-              placeholder="Pilih tanggal periode"
-            />
-            <Input
-              label="Uang Muka (Rp)"
-              value={openData.openingCash}
-              onChangeText={(v) => setOpenData({ ...openData, openingCash: v })}
-              placeholder="0.00"
-              keyboardType="numeric"
-            />
-            <BaseButton
-              label="Simpan Modal Awal"
-              onPress={handleOpenCash}
-              fullWidth
-              size="lg"
-              variant="primary"
-            />
-          </Card>
-        ) : (
-          <Card style={styles.formCard}>
-            <Text style={styles.sectionTitle}>Rekonsiliasi Kas Harian</Text>
-            <DateField
-              label="Periode"
-              value={periodKey}
-              onChange={setPeriodKey}
-              placeholder="Pilih tanggal periode"
-            />
-            <Input
-              label="Kas Fisik (Rp)"
-              value={actualCash}
-              onChangeText={setActualCash}
-              placeholder="0.00"
-              keyboardType="numeric"
-            />
-            <Input
-              label="Alasan Selisih"
-              value={differenceReason}
-              onChangeText={setDifferenceReason}
-              placeholder="Alasan jika ada selisih"
-            />
-            <BaseButton
-              label="Simpan Rekonsiliasi"
-              onPress={handleReconcile}
-              fullWidth
-              size="lg"
-              variant="primary"
-            />
-          </Card>
+        <Card style={styles.formCard}>
+          <Text style={styles.sectionTitle}>Modal Awal (Cash Opening)</Text>
+          <DateField
+            label="Periode"
+            value={periodKey}
+            onChange={setPeriodKey}
+            placeholder="Pilih tanggal periode"
+          />
+          <Input
+            label="Uang Muka (Rp)"
+            value={openData.openingCash}
+            onChangeText={(v) => setOpenData({ ...openData, openingCash: v })}
+            placeholder="0.00"
+            keyboardType="numeric"
+          />
+          <BaseButton
+            label="Simpan Modal Awal"
+            onPress={handleOpenCash}
+            fullWidth
+            size="lg"
+            variant="primary"
+          />
+        </Card>
+          </>
         )}
 
-        <Text style={styles.sectionTitle}>Riwayat Closing</Text>
+        <Text style={styles.pageSection}>Riwayat Closing</Text>
         {closings.length === 0 ? (
           <EmptyState
             icon={<Icon name="bar-chart-outline" size={40} />}
@@ -558,7 +799,7 @@ export default function ClosingsScreen() {
           })
         )}
 
-        {exportQuery && (
+        {exportQuery && !ownerPhone && (
           <Card style={styles.formCard}>
             <Text style={styles.sectionTitle}>Ekspor laporan closing</Text>
             <Text style={styles.exportScope}>
@@ -590,23 +831,173 @@ export default function ClosingsScreen() {
       </View>
 
       <Modal
-        visible={!!reopenTarget}
-        onClose={() => setReopenTarget(null)}
-        title="Reopen Closing"
-        subtitle={`Periode ${reopenTarget?.periodKey || ''}`}
+        visible={closeSheet}
+        onClose={() => setCloseSheet(false)}
+        title="Selesaikan closing harian"
+        subtitle={`Rekonsiliasi kas periode ${periodKey || '-'}`}
         footer={
           <BaseButton
-            label="Buka Kembali"
-            onPress={handleReopen}
-            loading={reopening}
+            label="Selesaikan closing harian"
+            onPress={handleReconcile}
             fullWidth
             size="lg"
-            variant="danger"
           />
         }
       >
         <View style={styles.modalContent}>
           {error && <Notice message={error} type="error" />}
+          <DateField
+            label="Periode"
+            value={periodKey}
+            onChange={setPeriodKey}
+            placeholder="Pilih tanggal periode"
+          />
+          <Input
+            label="Kas Fisik (Rp)"
+            value={actualCash}
+            onChangeText={setActualCash}
+            placeholder="0.00"
+            keyboardType="numeric"
+          />
+          {differenceReason.trim() ? (
+            <Text style={styles.previewText}>Catatan: {differenceReason.trim()}</Text>
+          ) : null}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={monthlyOpen}
+        onClose={() => setMonthlyOpen(false)}
+        title="Tinjau closing bulanan"
+        subtitle={`Periode ${monthKey || '-'} · periksa rekap sebelum menutup bulan`}
+        footer={
+          <View style={styles.footerRow}>
+            <View style={styles.footerSecondary}>
+              <BaseButton
+                label="Kembali"
+                onPress={() => setMonthlyOpen(false)}
+                variant="secondary"
+                size="md"
+              />
+            </View>
+            <View style={styles.footerPrimary}>
+              <BaseButton
+                label="Konfirmasi closing bulanan"
+                onPress={handleMonthlyClose}
+                loading={monthlySubmitting}
+                size="md"
+              />
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.modalContent}>
+          {monthlyPreviewLoading ? (
+            <Text style={styles.previewText}>Memuat ringkasan periode…</Text>
+          ) : null}
+          <View style={styles.statsGrid}>
+            {[
+              { label: 'Hari telah closing', value: String(monthStats.closedDays) },
+              { label: 'Hari belum closing', value: String(monthStats.openDays) },
+              {
+                label: 'Penjualan tercatat',
+                value: `Rp ${formatRupiah(monthlyPreview?.reportSummary?.summary?.totalIncome)}`,
+              },
+              {
+                label: 'Pengeluaran aktif',
+                value: `Rp ${formatRupiah(monthlyPreview?.reportSummary?.expenseSummary?.total)}`,
+              },
+            ].map((stat) => (
+              <View key={stat.label} style={styles.statCell}>
+                <Text style={styles.statLabel}>{stat.label}</Text>
+                <Text style={styles.statValue} numberOfLines={1}>{stat.value}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.policyText}>
+            Bulan tetap dapat ditutup meskipun ada hari belum closing. Hari yang belum closing
+            perlu disertai catatan.
+          </Text>
+          <Input
+            label="Catatan closing bulanan"
+            value={monthlyNote}
+            onChangeText={setMonthlyNote}
+            placeholder="Catatan untuk hari yang belum closing (jika ada)…"
+            maxLength={500}
+          />
+          <Text style={styles.previewText}>
+            Ringkasan periode, catatan, akun Manager, dan waktu closing tersimpan pada audit log.
+          </Text>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={reopenPicker}
+        onClose={() => setReopenPicker(false)}
+        title="Buka kembali periode"
+        subtitle="Pilih closing yang akan dibuka kembali."
+      >
+        <View style={styles.modalContent}>
+          {closedClosings.length === 0 ? (
+            <Text style={styles.previewText}>Belum ada closing berstatus CLOSED.</Text>
+          ) : (
+            closedClosings.map((c) => (
+              <TouchableOpacity
+                key={c.id}
+                style={styles.pickerRow}
+                onPress={() => {
+                  setReopenPicker(false);
+                  openReopen(c);
+                }}
+              >
+                <Text style={styles.pickerTitle}>
+                  {c.closingType || c.type || 'CLOSING'} · {c.periodKey}
+                </Text>
+                <Text style={styles.pickerMeta}>
+                  {formatDisplayDate(c.closedAt || c.createdAt)}
+                </Text>
+              </TouchableOpacity>
+            ))
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={!!reopenTarget}
+        onClose={() => setReopenTarget(null)}
+        title="Buka kembali periode"
+        subtitle={`Periode ${reopenTarget?.periodKey || ''} · masukkan alasan pembukaan kembali`}
+        footer={
+          <View style={styles.footerRow}>
+            <View style={styles.footerSecondary}>
+              <BaseButton
+                label="Kembali"
+                onPress={() => setReopenTarget(null)}
+                variant="secondary"
+                size="md"
+              />
+            </View>
+            <View style={styles.footerPrimary}>
+              <BaseButton
+                label="Konfirmasi buka kembali"
+                onPress={handleReopen}
+                loading={reopening}
+                size="md"
+                variant="danger"
+              />
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.modalContent}>
+          {error && <Notice message={error} type="error" />}
+
+          <Text style={styles.modalLabel}>Tanggal closing yang akan dibuka kembali</Text>
+          <View style={styles.previewBox}>
+            <Text style={styles.previewText}>
+              {reopenTarget?.closingType || 'DAILY'} · {reopenTarget?.periodKey || '-'}
+            </Text>
+          </View>
 
         {outboxSummary.totalUnresolved > 0 && (
           <Notice
@@ -621,11 +1012,19 @@ export default function ClosingsScreen() {
           />
         )}
           <Input
-            label="Alasan reopen"
+            label="Alasan pembukaan kembali (wajib)"
             value={reopenReason}
             onChangeText={setReopenReason}
-            placeholder="Minimal 5 karakter"
+            placeholder="Jelaskan alasan koreksi atau pembukaan kembali closing…"
+            maxLength={500}
           />
+          <Text style={styles.policyText}>
+            Membuka kembali closing harian membuat laporan bulanan terkait perlu diperiksa ulang.
+            Riwayat closing sebelumnya tidak dihapus.
+          </Text>
+          <Text style={styles.previewText}>
+            Tanggal, alasan, akun Manager, dan waktu tindakan dicatat.
+          </Text>
         </View>
       </Modal>
 
@@ -690,45 +1089,181 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.base,
     color: colors.light.textSecondary,
   },
-  modeRow: {
+  // Figma "08 · Manager · Closing dan Reopen · Tablet": kartu harian 464 + bulanan 478, gap 20.
+  columns: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'flex-start',
+    gap: spacing.lg,
   },
-  modeBtn: {
-    flex: 1,
+  columnsStacked: {
+    flexDirection: 'column',
+  },
+  cardDaily: {
+    flexGrow: 1,
+    flexBasis: 380,
+    alignSelf: 'stretch',
+  },
+  cardMonthly: {
+    flexGrow: 1,
+    flexBasis: 380,
+    alignSelf: 'stretch',
+  },
+  cardHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    backgroundColor: colors.light.surface,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
-  modeBtnActive: {
-    backgroundColor: colors.light.primary,
-    borderColor: colors.light.primary,
-  },
-  modeText: {
-    ...typography.fontFamily.medium,
+  cardTitle: {
+    ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.base,
+    fontSize: 16,
+    color: colors.light.maroon,
+  },
+  // Figma HP (26:627): "Tanggal operasional" + "Status: Belum closing" di kartu harian.
+  cardMeta: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
     color: colors.light.textSecondary,
   },
-  modeTextActive: {
-    color: colors.light.onPrimary,
+  statusLine: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.primary,
+  },
+  statusLineDone: {
+    color: colors.light.success,
+  },
+  cardSubTitle: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 14,
+    color: colors.light.maroon,
+  },
+  pill: {
+    height: 25,
+    paddingHorizontal: 12,
+    borderRadius: radii.full,
+    justifyContent: 'center',
+    backgroundColor: colors.light.dangerSurface,
+  },
+  pillDone: {
+    backgroundColor: colors.light.successSurface,
+  },
+  pillText: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.danger,
+  },
+  pillTextDone: {
+    color: colors.light.success,
+  },
+  pillWarn: {
+    height: 25,
+    paddingHorizontal: 12,
+    borderRadius: radii.full,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.light.surfaceMuted,
+  },
+  pillWarnText: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.maroon,
+  },
+  checkList: {
+    gap: spacing.md,
+  },
+  checkRow: {
+    gap: spacing.sm,
+  },
+  checkLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  checkLabel: {
+    ...typography.fontFamily.medium,
+    fontSize: 13,
+    color: colors.light.textPrimary,
+    flexShrink: 1,
+  },
+  checkValue: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    color: colors.light.textSecondary,
+  },
+  checkDivider: {
+    height: 1,
+    backgroundColor: colors.light.border,
+  },
+  policyText: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.light.textSecondary,
+  },
+  modalLabel: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.sm,
+    color: colors.light.textSecondary,
+  },
+  guidanceText: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.light.textSecondary,
+  },
+  warnText: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.light.danger,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: colors.light.border,
+    marginVertical: spacing.xs,
+  },
+  pickerRow: {
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.light.surfaceSecondary,
+    gap: 2,
+  },
+  pickerTitle: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 13,
+    color: colors.light.textPrimary,
+  },
+  pickerMeta: {
+    ...typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.light.textSecondary,
   },
   formCard: {
     gap: spacing.md,
   },
   sectionTitle: {
-    ...typography.fontFamily.medium,
+    ...typography.fontFamily.semibold,
     ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textSecondary,
-    marginTop: spacing.lg,
+    fontSize: 14,
+    color: colors.light.maroon,
+  },
+  pageSection: {
+    ...typography.fontFamily.semibold,
+    ...typography.weights.semibold,
+    fontSize: 14,
+    color: colors.light.maroon,
+    marginTop: spacing.md,
   },
   icon: {
     fontSize: 40,
@@ -765,6 +1300,35 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.light.textPrimary,
   },
+  // Figma "22 · Manager · Review closing bulanan": 4 stat dalam satu baris 952px;
+  // di modal sheet sempit dibagi menjadi 2x2.
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  statCell: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    padding: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.light.surfaceSecondary,
+    gap: spacing.xs,
+  },
+  statLabel: {
+    ...typography.fontFamily.medium,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  statValue: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.base,
+    color: colors.light.textPrimary,
+  },
+  footerRow: { flexDirection: 'row', gap: spacing.md },
+  footerSecondary: { width: 180 },
+  footerPrimary: { flex: 1 },
   exportScope: {
     ...typography.fontFamily.medium,
     fontSize: typography.sizes.sm,
@@ -777,6 +1341,53 @@ const styles = StyleSheet.create({
   exportHint: {
     ...typography.fontFamily.regular,
     fontSize: typography.sizes.xs,
+    color: colors.light.textSecondary,
+  },
+  // Figma 26:929 (Owner Mitra HP): status closing, bilah belum final, unduh laporan.
+  ownerStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: 14,
+  },
+  ownerStatusLabel: {
+    ...typography.fontFamily.regular,
+    fontSize: 12,
+    color: colors.light.textPrimary,
+  },
+  ownerStatusValue: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 12,
+    color: colors.light.primary,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  ownerStatusValueMuted: { color: colors.light.textSecondary },
+  ownerStatusDivider: { height: 1, backgroundColor: colors.light.border },
+  notFinalBar: {
+    marginHorizontal: spacing.lg,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    borderRadius: 8,
+    backgroundColor: colors.light.dangerSurface,
+  },
+  notFinalText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 10,
+    color: colors.light.danger,
+  },
+  ownerExportHelper: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
+    color: colors.light.textSecondary,
+  },
+  ownerExportRow: { flexDirection: 'row', gap: spacing.sm },
+  ownerExportNote: {
+    ...typography.fontFamily.regular,
+    fontSize: 10,
     color: colors.light.textSecondary,
   },
 });

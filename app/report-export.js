@@ -14,7 +14,7 @@ import AppShell from '../src/components/AppShell';
 import Notice from '../src/components/Notice';
 
 export default function ReportExportScreen() {
-  const { period = '-', type = 'DAILY', kind = 'pdf', filename = '', uri = '', saved = 'false' } = useLocalSearchParams();
+  const { period = '-', kind = 'pdf', filename = '', uri = '', saved = 'false' } = useLocalSearchParams();
   const router = useRouter();
   const { user, selection } = useAuth();
   const outletId = selection?.activeOutletId;
@@ -86,7 +86,7 @@ export default function ReportExportScreen() {
       navRole={navRole}
       active="laporan"
       title="Laporan siap diekspor"
-      subtitle="Berkas dibuat di perangkat dan dapat dibagikan dari layar ini."
+      subtitle="Ringkasan sesuai outlet dan periode yang dipilih."
       roleLabel={roleLabel}
       outletLabel={outletId || 'Outlet'}
       scopeLabel={outletId || 'Outlet'}
@@ -97,13 +97,17 @@ export default function ReportExportScreen() {
 
         <Card style={styles.card}>
           <View style={styles.headerRow}>
-            <Badge label="Siap diekspor" variant="success" size="sm" />
+            <View style={styles.exportStatus}>
+              <Text style={styles.exportStatusText}>SIAP DIEKSPOR</Text>
+            </View>
             <Badge label={kind === 'pdf' ? 'PDF' : 'Excel'} size="sm" />
           </View>
-          <Text style={styles.cardTitle}>Laporan keuangan {type === 'MONTHLY' ? 'bulanan' : 'harian'}</Text>
-          <Text style={styles.cardMeta}>Outlet: {outletName || outletId || '-'}</Text>
-          <Text style={styles.cardMeta}>Periode: {period}</Text>
-          <Text style={styles.cardMeta}>Scope: hanya outlet aktif</Text>
+          <Text style={styles.cardHeading}>Ringkasan laporan</Text>
+          <Text style={styles.cardMeta}>Outlet · {outletName || outletId || '-'}</Text>
+          <Text style={styles.cardMeta}>Periode · {period}</Text>
+          <Text style={styles.cardMetaSmall}>
+            Data penjualan, pengeluaran, stok, dan closing yang tersedia.
+          </Text>
         </Card>
 
         <Card style={styles.card}>
@@ -118,13 +122,6 @@ export default function ReportExportScreen() {
           </Text>
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardMeta}>
-            Catatan: berkas dibuat di perangkat; unduhan tidak tercatat di audit server. Bila
-            audit ekspor server diperlukan, gunakan endpoint ekspor resmi.
-          </Text>
-        </Card>
-
         <BaseButton
           label={Platform.OS === 'web' ? 'Unduh berkas' : 'Bagikan berkas'}
           onPress={handleShare}
@@ -135,12 +132,17 @@ export default function ReportExportScreen() {
           variant="primary"
         />
         <BaseButton
-          label="Kembali ke laporan keuangan"
+          label="Kembali ke laporan"
           onPress={() => router.back()}
           fullWidth
           size="lg"
           variant="secondary"
         />
+
+        {/* Frame menulis ekspor tercatat di audit log; ekspor di aplikasi dibuat lokal. */}
+        <Text style={styles.auditNote}>
+          Berkas dibuat di perangkat; unduhan tidak tercatat di audit log server.
+        </Text>
       </View>
     </AppShell>
   );
@@ -151,6 +153,38 @@ const styles = StyleSheet.create({
   innerContent: { gap: spacing.md },
   card: { gap: spacing.sm },
   headerRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  // Figma 243:97: pil status ekspor 24px radius 7, latar soft.
+  exportStatus: {
+    backgroundColor: colors.light.surfaceMuted,
+    borderRadius: 7,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  exportStatusText: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.maroon,
+  },
+  cardHeading: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 13,
+    color: colors.light.maroon,
+  },
+  cardMetaSmall: {
+    ...typography.fontFamily.regular,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+  },
+  auditNote: {
+    ...typography.fontFamily.semibold,
+    fontWeight: typography.weights.semibold,
+    fontSize: 9,
+    color: colors.light.textSecondary,
+  },
   cardTitle: {
     ...typography.fontFamily.semibold,
     fontWeight: typography.weights.semibold,

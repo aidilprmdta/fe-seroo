@@ -34,3 +34,29 @@ export function buildMonthCells(year, month) {
   while (cells.length % 7 !== 0) cells.push(null);
   return cells;
 }
+
+export function monthKeyOf(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+}
+
+// Cakupan hari untuk review closing bulanan: bulan penuh untuk bulan lampau,
+// sampai hari ini untuk bulan berjalan, dan 0 untuk bulan depan.
+export function monthlyClosingStats({ closings = [], monthKey, today = new Date() }) {
+  const key = String(monthKey || '');
+  if (!/^\d{4}-\d{2}$/.test(key)) return { days: 0, closedDays: 0, openDays: 0 };
+  const [year, month] = key.split('-').map(Number);
+  const lastDay = new Date(year, month, 0).getDate();
+  const nowKey = monthKeyOf(today);
+  const days = key > nowKey ? 0 : key === nowKey ? today.getDate() : lastDay;
+  const closedDays = closings.filter(
+    (record) =>
+      record?.closingType === 'DAILY' &&
+      record?.status === 'CLOSED' &&
+      String(record?.periodKey || '').startsWith(key),
+  ).length;
+  return {
+    days,
+    closedDays: Math.min(closedDays, days),
+    openDays: Math.max(0, days - closedDays),
+  };
+}

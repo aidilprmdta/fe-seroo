@@ -47,7 +47,7 @@ export function buildReportLines(report, periodLabel, outletLabel) {
     '',
     `Total Pendapatan: Rp ${money(summary.totalIncome)}`,
     `Total Pengeluaran: Rp ${money(summary.totalExpense)}`,
-    `Saldo Bersih: Rp ${money(summary.netBalance)}`,
+    `Rekap arus kas berdasarkan data: Rp ${money(summary.netBalance)}`,
     `Jumlah Transaksi: ${summary.transactionCount ?? 0}`,
     `Jumlah Pengeluaran: ${summary.expenseCount ?? 0}`,
     '',
@@ -269,7 +269,7 @@ export function createReportPdf(report, periodLabel, outletLabel) {
   section("RINGKASAN KEUANGAN");
   kv("Total pendapatan", `Rp ${money(data.summary.totalIncome)}`);
   kv("Total pengeluaran", `Rp ${money(data.summary.totalExpense)}`);
-  kv("Saldo bersih", `Rp ${money(data.summary.netBalance)}`);
+  kv("Rekap arus kas berdasarkan data", `Rp ${money(data.summary.netBalance)}`);
   kv("Jumlah transaksi selesai", String(data.summary.transactionCount), {
     boldValue: false,
   });
@@ -624,7 +624,7 @@ export function createReportXlsx(report, periodLabel, outletLabel) {
           ? { f: expenseFormula, v: expenseValue, s: CELL_STYLE.money }
           : moneyCell(0),
       ],
-      [labelCell("Saldo Bersih"), { f: "B8-B9", v: incomeValue - expenseValue, s: CELL_STYLE.total }],
+      [labelCell("Rekap arus kas berdasarkan data"), { f: "B8-B9", v: incomeValue - expenseValue, s: CELL_STYLE.total }],
       [labelCell("Jumlah Transaksi"), { v: data.summary.transactionCount, s: CELL_STYLE.default }],
       [labelCell("Jumlah Pengeluaran"), { v: data.summary.expenseCount, s: CELL_STYLE.default }],
     ],

@@ -1,95 +1,54 @@
+// recipes.test.js — kontrak klien resep (komposisi varian produk).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRecipeApi, RecipeApiError } from "../src/recipes/api.js";
+import { createRecipeApi } from "../src/recipes/api.js";
 
-test("recipe API listRecipes and getVariantRecipe validate response contracts", async () => {
+function mockRequest(responses) {
   const calls = [];
-  const api = createRecipeApi({
-    request: async (path, options) => {
-      calls.push({ path, options });
-      if (path.startsWith("/api/v1/recipes/variants/")) {
-        return {
-          productVariantId: "var-1",
-          productName: "Teh Tarik",
-          variantName: "Medium",
-          variantPrice: "15000.00",
-          items: [
-            {
-              id: "rec-1",
-              inventoryItemId: "item-tea",
-              ingredientName: "Bubuk Teh",
-              quantity: "15.000",
-              unit: "gram",
-            },
-          ],
-        };
-      }
-      return {
-        recipes: [
-          {
-            id: "rec-1",
-            productVariantId: "var-1",
-            productName: "Teh Tarik",
-            variantName: "Medium",
-            ingredientName: "Bubuk Teh",
-            quantity: "15.000",
-            unit: "gram",
-          },
-        ],
-      };
+  return {
+    calls,
+    async get(path) {
+      calls.push(["GET", path]);
+      return responses[path];
+    },
+    async put(path, body) {
+      calls.push(["PUT", path, body]);
+      return responses[path];
+    },
+  };
+}
+
+test("listIngredients membaca daftar bahan baku aktif", async () => {
+  const request = mockRequest({
+    "/recipes/ingredients": {
+      data: { ingredients: [{ id: "item-tea", name: "Bubuk Teh", unit: "gram" }] },
     },
   });
-
-  const list = await api.listRecipes({ productId: "prod-1" });
-  assert.equal(calls[0].path, "/api/v1/recipes?productId=prod-1");
-  assert.equal(list.length, 1);
-  assert.equal(list[0].productName, "Teh Tarik");
-  assert.equal(list[0].ingredientName, "Bubuk Teh");
-  assert.equal(list[0].quantity, "15.000");
-  assert.equal(list[0].unit, "gram");
-
-  const detail = await api.getVariantRecipe("var-1");
-  assert.equal(calls[1].path, "/api/v1/recipes/variants/var-1");
-  assert.equal(detail.items.length, 1);
-  assert.equal(detail.items[0].unit, "gram");
+  const items = await createRecipeApi({ request }).listIngredients();
+  assert.deepEqual(request.calls, [["GET", "/recipes/ingredients"]]);
+  assert.equal(items[0].name, "Bubuk Teh");
 });
 
-test("recipe API setVariantRecipe encodes variantId and sends body", async () => {
-  const calls = [];
-  const api = createRecipeApi({
-    request: async (path, options) => {
-      calls.push({ path, options });
-      return {
-        productVariantId: "var / 1",
-        items: [
-          {
-            id: "rec-1",
-            inventoryItemId: "item-tea",
-            ingredientName: "Bubuk Teh",
-            quantity: "15.000",
-            unit: "gram",
-          },
-        ],
-      };
+test("getVariantRecipe mengembalikan komposisi atau null", async () => {
+  const request = mockRequest({
+    "/recipes/variants/var-1": {
+      data: { productVariantId: "var-1", items: [{ quantity: "15.000", unit: "gram" }] },
     },
+    "/recipes/variants/missing": { data: null },
   });
+  const api = createRecipeApi({ request });
+  assert.equal((await api.getVariantRecipe("var-1")).items[0].quantity, "15.000");
+  assert.equal(await api.getVariantRecipe("missing"), null);
+});
 
-  const res = await api.setVariantRecipe("var / 1", [
-    { inventoryItemId: "item-tea", quantity: "15.000" },
+test("setVariantRecipe mengirim seluruh item ke endpoint varian", async () => {
+  const request = mockRequest({
+    "/recipes/variants/var%20%2F%201": { data: { productVariantId: "var / 1", items: [] } },
+  });
+  await createRecipeApi({ request }).setVariantRecipe("var / 1", [
+    { inventoryItemId: "item-tea", quantity: "15" },
   ]);
-
-  assert.equal(calls[0].path, "/api/v1/recipes/variants/var%20%2F%201");
-  assert.equal(calls[0].options.method, "PUT");
-  assert.equal(calls[0].options.body.items.length, 1);
-  assert.equal(res.items.length, 1);
+  assert.equal(request.calls[0][0], "PUT");
+  assert.equal(request.calls[0][1], "/recipes/variants/var%20%2F%201");
+  assert.equal(request.calls[0][2].items.length, 1);
 });
-
-test("recipe API rejects malformed server response", async () => {
-  const api = createRecipeApi({
-    request: async () => ({ unexpected: true }),
-  });
-
-  await assert.rejects(api.listRecipes(), RecipeApiError);
-  await assert.rejects(api.getVariantRecipe("var-1"), RecipeApiError);
-});
-
