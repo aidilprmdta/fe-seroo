@@ -1,0 +1,31 @@
+{
+  "name": "Seroo POS — Sistem Kasir & Manajemen Outlet",
+  "short_name": "Seroo POS",
+  "description": "Sistem Kasir & Manajemen Outlet Seroo Authentic — POS, Stok, Closing Kasir, dan Laporan Penjualan.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#480808",
+  "background_color": "#FAF7F2",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+User-agent: *
+Allow: /$
+Allow: /help-faq
+Allow: /google27613b8d96205206.html
+Allow: /logo.png
+Allow: /icon.png
+Allow: /favicon.ico
+Allow: /favicon.png
+Allow: /manifest.json
+
+# Hindari mengindeks endpoint API dan halaman internal yang memerlukan login
+Disallow: /api/
+Disallow: /admin/
+Disallow: /manager/
+Disallow: /owner/
+Disallow: /crew/
+Disallow: /auth/
+Disallow: /select-outlet
+Disallow: /access-pending
+Disallow: /reports
+Disallow: /report-export
+Disallow: /expenses
+Disallow: /expense-result
+Disallow: /closings
+Disallow: /closing-result
+Disallow: /cash-flow
+Disallow: /inventory
+Disallow: /inventory-detail
+Disallow: /stock-requests
+Disallow: /stock-request-detail
+Disallow: /waste
+Disallow: /waste-detail
+Disallow: /loss-reports
+Disallow: /notifications
+Disallow: /profile
+Disallow: /handover
+
+# Ganti https://DOMAIN-ANDA dengan domain produksi saat live
+# Sitemap: https://DOMAIN-ANDA/sitemap.xml
