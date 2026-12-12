@@ -35,7 +35,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "node --test",
-    "lint": "expo lint"
+    "lint": "eslint ."
   },
   "private": true,
   "devDependencies": {
