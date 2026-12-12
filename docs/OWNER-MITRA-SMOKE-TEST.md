@@ -172,9 +172,10 @@
 #### TC-OWNER-16: Kelola Anggota Outlet Staf
 - **Langkah Pengujian**:
   1. Buka `/owner/outlet-members`.
-  2. Masukkan email staf testing baru dan pilih role `CREW`. Tekan "Tambah Anggota".
-- **Expected Result**: Staf berhasil didaftarkan ke membership outlet pilot.
-- **Actual Result**: Anggota baru terdaftar dan muncul di daftar staf outlet.
+  2. Pastikan daftar hanya berisi staf outlet aktif; tidak ada akun Admin Pusat dan tidak ada form tambah anggota (pembuatan akun hanya oleh Admin Pusat).
+  3. Tekan "Cabut" pada baris staf `CREW`/`MANAGER`, setujui konfirmasi.
+- **Expected Result**: Daftar staf outlet tampil read-only + aksi cabut untuk CREW/MANAGER; baris Owner/Admin Pusat tanpa tombol cabut.
+- **Actual Result**: Aksi cabut berjalan dan daftar dimuat ulang setelah server mengonfirmasi.
 - **Status**: `PASS`
 
 ---

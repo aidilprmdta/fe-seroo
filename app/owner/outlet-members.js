@@ -1,20 +1,21 @@
 // OutletMembersScreen — kelola anggota outlet (Owner Mitra / Admin Pusat)
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import Icon from '../../src/components/Icon';
 import { useAuth } from '../../src/auth/AuthContext';
 import { getOutletLabel } from '../../src/auth/routePolicy';
 import { createOutletAccessApi } from '../../src/api/outlets';
 import { createApiRequestWrapper } from '../../src/api/api';
-import Input from '../../src/components/Input';
-import BaseButton from '../../src/components/BaseButton';
+import { confirmAction } from '../../src/lib/confirm';
 import Notice from '../../src/components/Notice';
 import Badge from '../../src/components/Badge';
 import EmptyState from '../../src/components/EmptyState';
 import AppShell from '../../src/components/AppShell';
 import { colors, spacing, typography, radii } from '../../src/theme/tokens';
 
-const ROLE_OPTIONS = ['CREW', 'MANAGER'];
+// Akun baru hanya dibuat Admin Pusat; Owner Mitra di sini hanya mencabut akses staf.
+// Role ini hanya bisa dicabut Admin Pusat; Owner Mitra tidak diberi aksi cabut.
+const PROTECTED_ROLES = ['OWNER_MITRA', 'OWNER', 'ADMIN_PUSAT'];
 
 export default function OutletMembersScreen() {
   const { user, selection, apiRequest } = useAuth();
@@ -23,9 +24,6 @@ export default function OutletMembersScreen() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState('CREW');
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   const loadMembers = useCallback(async () => {
@@ -45,47 +43,21 @@ export default function OutletMembersScreen() {
     loadMembers();
   }, [loadMembers]);
 
-  const handleAssign = useCallback(async () => {
-    setError(null);
-    if (!email.trim()) {
-      setError('Masukkan email pengguna.');
-      return;
-    }
-    setSubmitting(true);
+  const handleRemove = useCallback(async (member) => {
+    const confirmed = await confirmAction({
+      title: 'Cabut akses',
+      message: `Hapus akses ${member.name} dari outlet ini?`,
+      confirmLabel: 'Cabut',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const api = createOutletAccessApi({ request: createApiRequestWrapper(apiRequest) });
-      await api.assignMember(outletId, { email: email.trim().toLowerCase(), role });
-      setEmail('');
-      Alert.alert('Berhasil', 'Anggota outlet berhasil ditambahkan.');
+      await api.removeMember(outletId, member.userId);
       loadMembers();
     } catch (err) {
-      setError(err?.message || 'Gagal menambahkan anggota.');
-    } finally {
-      setSubmitting(false);
+      setError(err?.message || 'Gagal mencabut akses.');
     }
-  }, [email, role, outletId, loadMembers]);
-
-  const handleRemove = useCallback((member) => {
-    Alert.alert(
-      'Cabut akses',
-      `Hapus akses ${member.name} dari outlet ini?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Cabut',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const api = createOutletAccessApi({ request: createApiRequestWrapper(apiRequest) });
-              await api.removeMember(outletId, member.userId);
-              loadMembers();
-            } catch (err) {
-              setError(err?.message || 'Gagal mencabut akses.');
-            }
-          },
-        },
-      ],
-    );
   }, [outletId, loadMembers]);
 
   const handleRefresh = useCallback(() => {
@@ -109,37 +81,6 @@ export default function OutletMembersScreen() {
     >
       {error && <Notice message={error} type="error" />}
 
-      <View style={styles.form}>
-        <Input
-          label="Email pengguna"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="nama@company.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <View style={styles.roleRow}>
-          {ROLE_OPTIONS.map((option) => (
-            <TouchableOpacity
-              key={option}
-              style={[styles.roleChip, role === option && styles.roleChipActive]}
-              onPress={() => setRole(option)}
-            >
-              <Text style={[styles.roleText, role === option && styles.roleTextActive]}>
-                {option}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <BaseButton
-          label="Tambahkan Anggota"
-          onPress={handleAssign}
-          loading={submitting}
-          fullWidth
-          size="lg"
-        />
-      </View>
-
       <Text style={styles.sectionTitle}>Anggota Saat Ini</Text>
       {loading ? (
         <View style={styles.loading}>
@@ -149,7 +90,7 @@ export default function OutletMembersScreen() {
         <EmptyState
           icon={<Icon name="people-outline" size={40} />}
           title="Belum ada anggota"
-          subtitle="Tambahkan staf melalui form di atas."
+          subtitle="Akun staf dibuat oleh Admin Pusat, lalu ditugaskan ke outlet ini."
         />
       ) : (
         members.map((member) => (
@@ -159,9 +100,11 @@ export default function OutletMembersScreen() {
               <Text style={styles.memberEmail}>{member.email}</Text>
               <Badge label={member.role} />
             </View>
-            <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemove(member)}>
-              <Text style={styles.removeText}>Cabut</Text>
-            </TouchableOpacity>
+            {PROTECTED_ROLES.includes(member.role) ? null : (
+              <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemove(member)}>
+                <Text style={styles.removeText}>Cabut</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ))
       )}
@@ -171,27 +114,6 @@ export default function OutletMembersScreen() {
 
 const styles = StyleSheet.create({
   container: { gap: spacing.md },
-  form: { gap: spacing.md, marginTop: spacing.sm },
-  roleRow: { flexDirection: 'row', gap: spacing.sm },
-  roleChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    backgroundColor: colors.light.surface,
-  },
-  roleChipActive: {
-    backgroundColor: colors.light.primary,
-    borderColor: colors.light.primary,
-  },
-  roleText: {
-    ...typography.fontFamily.medium,
-    ...typography.weights.semibold,
-    fontSize: typography.sizes.sm,
-    color: colors.light.textSecondary,
-  },
-  roleTextActive: { color: colors.light.onPrimary },
   sectionTitle: {
     ...typography.fontFamily.medium,
     ...typography.weights.semibold,
