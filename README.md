@@ -74,3 +74,7 @@ Pengembangan aplikasi memperhatikan beberapa aspek keamanan, antara lain:
 Aplikasi mobile dikembangkan menggunakan React Native, Expo, dan JavaScript. Antarmuka dirancang dengan pendekatan tablet-first agar mendukung kebutuhan operasional outlet.
 
 Implementasi fitur dilakukan secara bertahap dan disesuaikan dengan kebutuhan sistem, rancangan antarmuka, serta kontrak komunikasi dengan backend.
+
+## Download Aplikasi
+
+* [Unduh Seroo POS v1.0.0 (.apk)](https://github.com/username/nama-repo/releases/download/v1.0.0/SerooPOSv1.0.0.apk)
