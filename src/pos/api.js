@@ -1,9 +1,8 @@
-export class PosApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class PosApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "PosApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -72,23 +71,26 @@ function assertOrderResult(data) {
   return data;
 }
 
-export function createPosApi({ request }) {
-  return {
+export class PosApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
     async getCatalog(outletId) {
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/catalog`,
       );
       return assertCatalog(data);
-    },
+    }
     async createOrder(outletId, payload) {
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders`,
         { method: "POST", body: payload },
       );
       return assertOrderResult(data);
-    },
+    }
     async verifyQris(outletId, orderId, referenceNumber) {
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders/${encodeURIComponent(orderId)}/verify-qris`,
         {
           method: "POST",
@@ -96,7 +98,7 @@ export function createPosApi({ request }) {
         },
       );
       return assertOrderResult(data);
-    },
+    }
     async listOrders(
       outletId,
       { paymentStatus, status, page = 1, pageSize = 20, limit } = {},
@@ -111,7 +113,7 @@ export function createPosApi({ request }) {
         params.append("pageSize", pageSize.toString());
       }
       const query = params.toString() ? `?${params.toString()}` : "";
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders${query}`,
       );
       if (
@@ -125,20 +127,20 @@ export function createPosApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
     async getOrder(outletId, orderId) {
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders/${encodeURIComponent(orderId)}`,
       );
       return assertOrderResult(data);
-    },
+    }
     async cancelOrder(outletId, orderId, { reason, recordWaste = true, notes } = {}) {
       const body = {
         reason,
         recordWaste: Boolean(recordWaste),
         ...(notes ? { notes } : {}),
       };
-      const data = await request(
+      const data = await this.request(
         `/api/v1/outlets/${encodeURIComponent(outletId)}/orders/${encodeURIComponent(orderId)}/cancel`,
         {
           method: "POST",
@@ -146,6 +148,9 @@ export function createPosApi({ request }) {
         },
       );
       return assertOrderResult(data);
-    },
-  };
+    }
+}
+
+export function createPosApi({ request }) {
+  return new PosApi({ request });
 }

@@ -80,3 +80,39 @@ test("OOP Outbox & Repository classes preserve wrapper compatibility", () => {
   assert.ok(posOutbox instanceof PosOutbox);
   assert.ok(wasteOutbox instanceof WasteOutbox);
 });
+
+import { createAdminAccountApi } from "../src/accounts/api.js";
+import { createCatalogAdminApi } from "../src/catalog/api.js";
+import { createDashboardApi as createDomainDashboardApi } from "../src/dashboard/api.js";
+import { createNotificationsApi } from "../src/notifications/api.js";
+import { createReportApi } from "../src/reports/api.js";
+import { createRecipeApi } from "../src/recipes/api.js";
+import { createClosingApi } from "../src/closings/api.js";
+import { createExpenseApi } from "../src/expenses/api.js";
+import { createInventoryApi as createDomainInventoryApi } from "../src/inventory/api.js";
+import { createPosApi } from "../src/pos/api.js";
+
+test("OOP domain API modules expose class instances", () => {
+  const request = async () => ({ success: true, data: {} });
+  request.get = async () => ({ success: true, data: {} });
+  request.post = async () => ({ success: true, data: {} });
+  request.patch = async () => ({ success: true, data: {} });
+  request.put = async () => ({ success: true, data: {} });
+
+  const clients = [
+    createAdminAccountApi({ request }),
+    createCatalogAdminApi({ request }),
+    createDomainDashboardApi({ request }),
+    createNotificationsApi({ request }),
+    createReportApi({ request }),
+    createRecipeApi({ request }),
+    createClosingApi({ request }),
+    createExpenseApi({ request }),
+    createDomainInventoryApi({ request }),
+    createPosApi({ request }),
+  ];
+
+  for (const client of clients) {
+    assert.ok(client instanceof BaseApiClient);
+  }
+});

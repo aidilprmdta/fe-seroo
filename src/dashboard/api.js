@@ -1,9 +1,8 @@
-export class DashboardApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class DashboardApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "DashboardApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -15,11 +14,14 @@ function invalidResponse() {
   );
 }
 
-export function createDashboardApi({ request }) {
-  return {
+export class DashboardApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
     async getDashboard(outletId) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/dashboard`;
-      const data = await request(path);
+      const data = await this.request(path);
       if (
         !data ||
         !data.outlet ||
@@ -34,7 +36,9 @@ export function createDashboardApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
-  };
+    }
 }
 
+export function createDashboardApi({ request }) {
+  return new DashboardApi({ request });
+}

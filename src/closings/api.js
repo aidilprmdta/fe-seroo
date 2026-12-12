@@ -1,9 +1,8 @@
-export class ClosingApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class ClosingApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "ClosingApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -15,12 +14,15 @@ function invalidResponse() {
   );
 }
 
-export function createClosingApi({ request }) {
-  return {
+export class ClosingApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
     async getPreview(outletId, { type = "DAILY", periodKey }) {
       const query = `?type=${encodeURIComponent(type)}&periodKey=${encodeURIComponent(periodKey)}`;
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/closings/preview${query}`;
-      const data = await request(path);
+      const data = await this.request(path);
       if (
         !data ||
         typeof data.outletId !== "string" ||
@@ -31,21 +33,21 @@ export function createClosingApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async getClosings(outletId, type) {
       const query = type ? `?type=${encodeURIComponent(type)}` : "";
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/closings${query}`;
-      const data = await request(path);
+      const data = await this.request(path);
       if (!Array.isArray(data?.closings)) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async performClosing(outletId, payload) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/closings`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "POST",
         body: payload,
       });
@@ -53,11 +55,11 @@ export function createClosingApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async recordCashOpening(outletId, payload) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/cash-openings`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "POST",
         body: payload,
       });
@@ -65,20 +67,20 @@ export function createClosingApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async getCashOpening(outletId, periodKey) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/cash-openings/${encodeURIComponent(periodKey)}`;
-      const data = await request(path);
+      const data = await this.request(path);
       if (data && typeof data.cashOpening !== "undefined") {
         return data.cashOpening;
       }
       throw invalidResponse();
-    },
+    }
 
     async reopenClosing(outletId, payload) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/closings/reopen`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "POST",
         body: payload,
       });
@@ -86,11 +88,11 @@ export function createClosingApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async updateCashDifference(outletId, closingId, payload) {
       const path = `/api/v1/outlets/${encodeURIComponent(outletId)}/closings/${encodeURIComponent(closingId)}/cash-difference`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "PATCH",
         body: payload,
       });
@@ -98,7 +100,9 @@ export function createClosingApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
-  };
+    }
 }
 
+export function createClosingApi({ request }) {
+  return new ClosingApi({ request });
+}

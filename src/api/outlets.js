@@ -1,4 +1,19 @@
+import { AppError } from "../core/AppError.js";
 import { BaseApiClient } from '../core/BaseApiClient.js';
+
+export class OutletAccessApiError extends AppError {
+  constructor(code, status, message) {
+    super(message, status, code);
+  }
+}
+
+function invalidResponse() {
+  return new OutletAccessApiError(
+    'INVALID_RESPONSE',
+    502,
+    'Respons data anggota outlet dari server tidak sesuai kontrak.',
+  );
+}
 
 /**
  * OOP API client for outlets and outlet membership access.
@@ -13,11 +28,18 @@ export class OutletAccessApiClient extends BaseApiClient {
   }
 
   async getMembers(outletId, params = {}) {
-    return this.request.get(this.buildPath(`/outlets/${outletId}/members`, params));
+    const response = await this.request.get(this.buildPath(`/outlets/${outletId}/members`, params));
+    if (!Array.isArray(response?.data?.members)) {
+      throw invalidResponse();
+    }
+    return response;
   }
 
   async assignMember(outletId, data) {
     const response = await this.request.post(`/outlets/${outletId}/members`, data);
+    if (!response?.data?.membership) {
+      throw invalidResponse();
+    }
     return response.data;
   }
 

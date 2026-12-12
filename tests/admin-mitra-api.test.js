@@ -9,7 +9,7 @@ import {
   sizeLine,
   toppingSummary,
 } from "../src/catalog/format.js";
-import { createOutletAccessApi, OutletAccessApiError } from "../src/outlets/api.js";
+import { createOutletAccessApi, OutletAccessApiError } from "../src/api/outlets.js";
 
 test("format master menu menampilkan ukuran dan harga per varian", () => {
   const product = {
@@ -137,39 +137,45 @@ test("outlet access API scopes requests and manages members", async () => {
   };
 
   const api = createOutletAccessApi({
-    async request(path, options) {
-      requests.push({ path, options });
-      if (options?.method === "POST") {
-        return { membership: { membershipId: "m2", role: "CREW" } };
-      }
-      if (options?.method === "DELETE") {
-        return { success: true };
-      }
-      return mockMembers;
+    request: {
+      async get(path, options = {}) {
+        requests.push({ method: "GET", path, options });
+        return { success: true, data: mockMembers };
+      },
+      async post(path, body, options = {}) {
+        requests.push({ method: "POST", path, options, body });
+        return { success: true, data: { membership: { membershipId: "m2", role: body.role } } };
+      },
+      async delete(path, options = {}) {
+        requests.push({ method: "DELETE", path, options });
+        return { success: true, data: { message: "Akses staf berhasil dicabut dari outlet." } };
+      },
     },
   });
 
   // 1. Get members
   const list = await api.getMembers("outlet-rumbai");
-  assert.equal(requests[0].path, "/api/v1/outlets/outlet-rumbai/members");
-  assert.equal(list.members.length, 1);
+  assert.equal(requests[0].path, "/outlets/outlet-rumbai/members");
+  assert.equal(list.data.members.length, 1);
 
   // 2. Assign member
   const assigned = await api.assignMember("outlet-rumbai", { email: "doni@seroo.id", role: "CREW" });
-  assert.equal(requests[1].path, "/api/v1/outlets/outlet-rumbai/members");
-  assert.equal(requests[1].options.method, "POST");
+  assert.equal(requests[1].path, "/outlets/outlet-rumbai/members");
+  assert.equal(requests[1].method, "POST");
   assert.equal(assigned.membership.role, "CREW");
 
   // 3. Revoke member
-  await api.revokeMember("outlet-rumbai", "u1");
-  assert.equal(requests[2].path, "/api/v1/outlets/outlet-rumbai/members/u1");
-  assert.equal(requests[2].options.method, "DELETE");
+  await api.removeMember("outlet-rumbai", "u1");
+  assert.equal(requests[2].path, "/outlets/outlet-rumbai/members/u1");
+  assert.equal(requests[2].method, "DELETE");
 });
 
 test("outlet access API rejects malformed server response", async () => {
   const api = createOutletAccessApi({
-    async request() {
-      return { broken: true };
+    request: {
+      async get() {
+        return { success: true, data: { broken: true } };
+      },
     },
   });
 

@@ -1,9 +1,8 @@
-export class InventoryApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class InventoryApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "InventoryApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -114,65 +113,72 @@ function assertCreatedResource(data, key) {
   return data;
 }
 
-export function createInventoryApi({ request }) {
-  const outletPath = (outletId) =>
+export class InventoryApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
+  #outletPath =
+    (outletId) =>
     `/api/v1/outlets/${encodeURIComponent(outletId)}`;
 
-  return {
     async getStocks(outletId) {
-      return assertStocks(await request(`${outletPath(outletId)}/stocks`));
-    },
+      return assertStocks(await this.request(`${this.#outletPath(outletId)}/stocks`));
+    }
     async getStockAlerts(outletId) {
-      return request(`${outletPath(outletId)}/stocks/alerts`);
-    },
+      return this.request(`${this.#outletPath(outletId)}/stocks/alerts`);
+    }
     async getMovements(outletId) {
       return assertMovements(
-        await request(`${outletPath(outletId)}/stock-movements`),
+        await this.request(`${this.#outletPath(outletId)}/stock-movements`),
       );
-    },
+    }
     async createMovement(outletId, payload) {
       return assertCreatedResource(
-        await request(`${outletPath(outletId)}/stock-movements`, {
+        await this.request(`${this.#outletPath(outletId)}/stock-movements`, {
           method: "POST",
           body: payload,
         }),
         "movement",
       );
-    },
+    }
     async getWaste(outletId) {
-      return assertWaste(await request(`${outletPath(outletId)}/waste`));
-    },
+      return assertWaste(await this.request(`${this.#outletPath(outletId)}/waste`));
+    }
     async createWaste(outletId, payload) {
       return assertCreatedResource(
-        await request(`${outletPath(outletId)}/waste`, {
+        await this.request(`${this.#outletPath(outletId)}/waste`, {
           method: "POST",
           body: payload,
         }),
         "waste",
       );
-    },
+    }
     async getStockRequests(outletId) {
       return assertStockRequests(
-        await request(`${outletPath(outletId)}/stock-requests`),
+        await this.request(`${this.#outletPath(outletId)}/stock-requests`),
       );
-    },
+    }
     async createStockRequest(outletId, payload) {
       return assertCreatedResource(
-        await request(`${outletPath(outletId)}/stock-requests`, {
+        await this.request(`${this.#outletPath(outletId)}/stock-requests`, {
           method: "POST",
           body: payload,
         }),
         "request",
       );
-    },
+    }
     async decideStockRequest(outletId, requestId, payload) {
       return assertCreatedResource(
-        await request(
-          `${outletPath(outletId)}/stock-requests/${encodeURIComponent(requestId)}`,
+        await this.request(
+          `${this.#outletPath(outletId)}/stock-requests/${encodeURIComponent(requestId)}`,
           { method: "PATCH", body: payload },
         ),
         "request",
       );
-    },
-  };
+    }
+}
+
+export function createInventoryApi({ request }) {
+  return new InventoryApi({ request });
 }

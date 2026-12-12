@@ -30,6 +30,7 @@ Anggap hasil sebagai AI slop bila ditemukan satu atau lebih kondisi berikut:
 8. Pertahankan istilah bisnis yang konsisten: omzet/penjualan, pengeluaran, stok, waste, bukan istilah keuangan yang belum disepakati.
 9. Jangan mengklaim fitur selesai bila hanya UI statis.
 10. Jangan membuat komentar yang menjelaskan hal yang sudah jelas. Tulis komentar untuk alasan atau aturan bisnis yang tidak jelas dari kode.
+11. API client wajib berupa class yang `extends` `BaseApiClient` dengan factory `createXApi({ request })`; jangan lagi membuat objek literal berisi method. Layar (React) dan route backend (Hono) tetap fungsional, bukan class.
 
 ## 3. Standar UI anti-template
 

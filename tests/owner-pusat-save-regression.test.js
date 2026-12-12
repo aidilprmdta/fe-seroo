@@ -3,7 +3,7 @@ import test from "node:test";
 import { createAuthClient } from "../src/auth/sessionClient.js";
 import { createAdminAccountApi } from "../src/accounts/api.js";
 import { createCatalogAdminApi } from "../src/catalog/api.js";
-import { createOutletAccessApi } from "../src/outlets/api.js";
+import { createOutletAccessApi } from "../src/api/outlets.js";
 import { createClosingApi } from "../src/closings/api.js";
 
 test("REGRESSION (Mobile): sessionClient never double-encodes JSON payloads", async () => {
@@ -78,7 +78,7 @@ test("REGRESSION (Mobile): API clients pass plain objects to request() without d
       return { addOn: { id: "a-1", name: options.body.name } };
     }
     if (path.includes("/members")) {
-      return { membership: { id: "m-1", role: options.body.role } };
+      return { success: true, data: { membership: { id: "m-1", role: options.body.role } } };
     }
     if (path.includes("/closings/reopen")) {
       return { record: { id: "c-1", status: "REOPENED" } };
@@ -91,6 +91,12 @@ test("REGRESSION (Mobile): API clients pass plain objects to request() without d
     }
     return { success: true };
   };
+
+  // Client OOP memanggil request.get/.post/.delete; mock gaya fungsi lama tetap bekerja.
+  mockRequest.get = (path, options = {}) => mockRequest(path, { ...options, method: "GET" });
+  mockRequest.post = (path, body = null, options = {}) =>
+    mockRequest(path, { ...options, method: "POST", body });
+  mockRequest.delete = (path, options = {}) => mockRequest(path, { ...options, method: "DELETE" });
 
   // 1. Account API
   const accountApi = createAdminAccountApi({ request: mockRequest });

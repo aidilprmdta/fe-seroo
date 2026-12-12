@@ -1,9 +1,8 @@
-export class AdminAccountApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class AdminAccountApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "AdminAccountApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -15,11 +14,14 @@ function invalidResponse() {
   );
 }
 
-export function createAdminAccountApi({ request }) {
-  return {
+export class AdminAccountApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
     async getAccounts(page = 1, pageSize = 50) {
       const path = `/api/v1/admin/accounts?page=${page}&pageSize=${pageSize}`;
-      const data = await request(path);
+      const data = await this.request(path);
       if (
         !data ||
         !Array.isArray(data.accounts) ||
@@ -28,18 +30,18 @@ export function createAdminAccountApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async getOutlets() {
-      const data = await request("/api/v1/admin/outlets");
+      const data = await this.request("/api/v1/admin/outlets");
       if (!data || !Array.isArray(data.outlets)) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async createAccount(payload) {
-      const data = await request("/api/v1/admin/accounts", {
+      const data = await this.request("/api/v1/admin/accounts", {
         method: "POST",
         body: payload,
       });
@@ -47,11 +49,11 @@ export function createAdminAccountApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async updateAccount(userId, payload) {
       const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "PATCH",
         body: payload,
       });
@@ -59,11 +61,11 @@ export function createAdminAccountApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async setAccountActive(userId, isActive) {
       const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}/status`;
-      const data = await request(path, {
+      const data = await this.request(path, {
         method: "PATCH",
         body: { isActive },
       });
@@ -71,11 +73,11 @@ export function createAdminAccountApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
 
     async resetPassword(userId, reason) {
       const path = `/api/v1/admin/accounts/${encodeURIComponent(userId)}/reset-password`;
-      const data = await request(path, { method: "POST", body: { reason } });
+      const data = await this.request(path, { method: "POST", body: { reason } });
       if (
         !data ||
         typeof data.temporaryPassword !== "string" ||
@@ -85,6 +87,9 @@ export function createAdminAccountApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
-  };
+    }
+}
+
+export function createAdminAccountApi({ request }) {
+  return new AdminAccountApi({ request });
 }

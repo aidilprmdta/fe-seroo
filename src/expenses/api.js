@@ -1,9 +1,8 @@
-export class ExpenseApiError extends Error {
+import { BaseApiClient } from "../core/BaseApiClient.js";
+import { AppError } from "../core/AppError.js";
+export class ExpenseApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "ExpenseApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
@@ -39,13 +38,17 @@ function assertResult(data) {
   return { ...data, expense: assertExpense(data.expense) };
 }
 
-export function createExpenseApi({ request }) {
-  const outletPath = (outletId) =>
+export class ExpenseApi extends BaseApiClient {
+  constructor({ request }) {
+    super(request);
+  }
+
+  #outletPath =
+    (outletId) =>
     `/api/v1/outlets/${encodeURIComponent(outletId)}/expenses`;
 
-  return {
     async getCategories() {
-      const data = await request("/api/v1/expense-categories");
+      const data = await this.request("/api/v1/expense-categories");
       if (
         !Array.isArray(data?.categories) ||
         !data.categories.every(
@@ -58,9 +61,9 @@ export function createExpenseApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
+    }
     async getExpenses(outletId) {
-      const data = await request(outletPath(outletId));
+      const data = await this.request(this.#outletPath(outletId));
       if (
         data?.outletId !== outletId ||
         !Array.isArray(data.expenses)
@@ -68,31 +71,31 @@ export function createExpenseApi({ request }) {
         throw invalidResponse();
       }
       return { ...data, expenses: data.expenses.map(assertExpense) };
-    },
+    }
     async createExpense(outletId, payload) {
       return assertResult(
-        await request(outletPath(outletId), { method: "POST", body: payload }),
+        await this.request(this.#outletPath(outletId), { method: "POST", body: payload }),
       );
-    },
+    }
     async correctExpense(outletId, expenseId, payload) {
       return assertResult(
-        await request(
-          `${outletPath(outletId)}/${encodeURIComponent(expenseId)}`,
+        await this.request(
+          `${this.#outletPath(outletId)}/${encodeURIComponent(expenseId)}`,
           { method: "PATCH", body: payload },
         ),
       );
-    },
+    }
     async cancelExpense(outletId, expenseId, payload) {
       return assertResult(
-        await request(
-          `${outletPath(outletId)}/${encodeURIComponent(expenseId)}/cancel`,
+        await this.request(
+          `${this.#outletPath(outletId)}/${encodeURIComponent(expenseId)}/cancel`,
           { method: "POST", body: payload },
         ),
       );
-    },
+    }
     async getAudit(outletId, expenseId) {
-      const data = await request(
-        `${outletPath(outletId)}/${encodeURIComponent(expenseId)}/audit`,
+      const data = await this.request(
+        `${this.#outletPath(outletId)}/${encodeURIComponent(expenseId)}/audit`,
       );
       if (
         data?.expenseId !== expenseId ||
@@ -107,6 +110,9 @@ export function createExpenseApi({ request }) {
         throw invalidResponse();
       }
       return data;
-    },
-  };
+    }
+}
+
+export function createExpenseApi({ request }) {
+  return new ExpenseApi({ request });
 }

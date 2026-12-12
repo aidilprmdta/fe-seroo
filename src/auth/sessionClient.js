@@ -1,12 +1,10 @@
+import { AppError } from "../core/AppError.js";
 const REFRESH_TOKEN_KEY = "seroo.refreshToken";
 const REQUEST_TIMEOUT_MS = 15000;
 
-export class AuthApiError extends Error {
+export class AuthApiError extends AppError {
   constructor(code, status, message) {
-    super(message);
-    this.name = "AuthApiError";
-    this.code = code;
-    this.status = status;
+    super(message, status, code);
   }
 }
 
