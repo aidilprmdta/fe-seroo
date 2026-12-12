@@ -77,4 +77,4 @@ Implementasi fitur dilakukan secara bertahap dan disesuaikan dengan kebutuhan si
 
 ## Download Aplikasi
 
-* [Unduh Seroo POS v1.0.0 (.apk)](https://github.com/username/nama-repo/releases/download/v1.0.0/SerooPOSv1.0.0.apk)
+* [Unduh Seroo POS v1.0.0 (.apk)](https://github.com/aidilprmdta/fe-seroo/releases/download/v1.0.0/SerooPOSv1.0.0.apk)
