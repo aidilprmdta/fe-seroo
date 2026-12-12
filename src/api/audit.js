@@ -1,12 +1,18 @@
+import { BaseApiClient } from '../core/BaseApiClient.js';
+
+/**
+ * OOP API client for outlet audit logs.
+ */
+export class AuditApiClient extends BaseApiClient {
+  async listOutletAuditLogs(outletId, params = {}) {
+    const path = this.buildPath(
+      `/outlets/${this.encodeSegment(outletId)}/audit-logs`,
+      params,
+    );
+    return this.request.get(path);
+  }
+}
+
 export function createAuditApi({ request }) {
-  return {
-    async listOutletAuditLogs(outletId, params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const path = query
-        ? `/outlets/${encodeURIComponent(outletId)}/audit-logs?${query}`
-        : `/outlets/${encodeURIComponent(outletId)}/audit-logs`;
-      const data = await request.get(path);
-      return data;
-    },
-  };
+  return new AuditApiClient(request);
 }

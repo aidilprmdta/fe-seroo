@@ -1,3 +1,5 @@
+import { BaseOutboxRepository } from "../core/BaseOutboxRepository.js";
+
 const STORAGE_KEY = "seroo_pos_order_outbox";
 
 function getStorage() {
@@ -11,13 +13,23 @@ function getStorage() {
   return null;
 }
 
-export function createWebRepository(customStorage = null) {
-  let memoryStore = new Map();
+/**
+ * Web localStorage / in-memory implementation of BaseOutboxRepository.
+ */
+export class WebOutboxRepository extends BaseOutboxRepository {
+  #customStorage;
+  #memoryStore;
 
-  function loadAll() {
-    const storage = customStorage || getStorage();
+  constructor(customStorage = null) {
+    super();
+    this.#customStorage = customStorage;
+    this.#memoryStore = new Map();
+  }
+
+  #loadAll() {
+    const storage = this.#customStorage || getStorage();
     if (!storage) {
-      return Array.from(memoryStore.values());
+      return Array.from(this.#memoryStore.values());
     }
     try {
       const raw = storage.getItem(STORAGE_KEY);
@@ -25,134 +37,136 @@ export function createWebRepository(customStorage = null) {
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return Array.from(memoryStore.values());
+      return Array.from(this.#memoryStore.values());
     }
   }
 
-  function saveAll(items) {
-    const storage = customStorage || getStorage();
+  #saveAll(items) {
+    const storage = this.#customStorage || getStorage();
     if (!storage) {
-      memoryStore = new Map(items.map((item) => [item.clientTransactionId, item]));
+      this.#memoryStore = new Map(items.map((item) => [item.clientTransactionId, item]));
       return;
     }
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      memoryStore = new Map(items.map((item) => [item.clientTransactionId, item]));
+      this.#memoryStore = new Map(items.map((item) => [item.clientTransactionId, item]));
     }
   }
 
-  return {
-    async initialize() {
-      // No-op for web storage
-    },
+  async initialize() {
+    // No-op for web storage
+  }
 
-    async insert(record) {
-      const items = loadAll();
-      const existing = items.find(
-        (it) => it.clientTransactionId === record.clientTransactionId,
-      );
-      if (!existing) {
-        items.push({ ...record });
-        saveAll(items);
+  async insert(record) {
+    const items = this.#loadAll();
+    const existing = items.find(
+      (it) => it.clientTransactionId === record.clientTransactionId,
+    );
+    if (!existing) {
+      items.push({ ...record });
+      this.#saveAll(items);
+    }
+  }
+
+  async find(clientTransactionId) {
+    const items = this.#loadAll();
+    const item = items.find((it) => it.clientTransactionId === clientTransactionId);
+    return item ? { ...item } : null;
+  }
+
+  async list({ ownerUserId, outletId }) {
+    const items = this.#loadAll();
+    return items
+      .filter(
+        (it) => it.ownerUserId === ownerUserId && it.outletId === outletId,
+      )
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  }
+
+  async markNeedsReview({ ownerUserId }) {
+    const items = this.#loadAll();
+    const eligibleStatuses = new Set(["queued", "syncing", "retryable_failure"]);
+    let changes = 0;
+    const nowIso = new Date().toISOString();
+
+    const updated = items.map((it) => {
+      if (it.ownerUserId === ownerUserId && eligibleStatuses.has(it.status)) {
+        changes++;
+        return {
+          ...it,
+          status: "needs_review",
+          errorCode: "SESSION_ENDED_REVIEW",
+          nextRetryAt: null,
+          updatedAt: nowIso,
+        };
       }
-    },
+      return it;
+    });
 
-    async find(clientTransactionId) {
-      const items = loadAll();
-      const item = items.find((it) => it.clientTransactionId === clientTransactionId);
-      return item ? { ...item } : null;
-    },
+    if (changes > 0) {
+      this.#saveAll(updated);
+    }
+    return changes;
+  }
 
-    async list({ ownerUserId, outletId }) {
-      const items = loadAll();
-      return items
-        .filter(
-          (it) => it.ownerUserId === ownerUserId && it.outletId === outletId,
-        )
-        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-    },
+  async requeueSessionOrders({ ownerUserId, outletId }) {
+    const items = this.#loadAll();
+    let changes = 0;
+    const nowIso = new Date().toISOString();
 
-    async markNeedsReview({ ownerUserId }) {
-      const items = loadAll();
-      const eligibleStatuses = new Set(["queued", "syncing", "retryable_failure"]);
-      let changes = 0;
-      const nowIso = new Date().toISOString();
-
-      const updated = items.map((it) => {
-        if (it.ownerUserId === ownerUserId && eligibleStatuses.has(it.status)) {
-          changes++;
-          return {
-            ...it,
-            status: "needs_review",
-            errorCode: "SESSION_ENDED_REVIEW",
-            nextRetryAt: null,
-            updatedAt: nowIso,
-          };
-        }
-        return it;
-      });
-
-      if (changes > 0) {
-        saveAll(updated);
+    const updated = items.map((it) => {
+      if (
+        it.ownerUserId === ownerUserId &&
+        it.outletId === outletId &&
+        it.status === "needs_review" &&
+        it.errorCode === "SESSION_ENDED_REVIEW"
+      ) {
+        changes++;
+        return {
+          ...it,
+          status: "queued",
+          errorCode: null,
+          nextRetryAt: null,
+          updatedAt: nowIso,
+        };
       }
-      return changes;
-    },
+      return it;
+    });
 
-    async requeueSessionOrders({ ownerUserId, outletId }) {
-      const items = loadAll();
-      let changes = 0;
-      const nowIso = new Date().toISOString();
+    if (changes > 0) {
+      this.#saveAll(updated);
+    }
+    return changes;
+  }
 
-      const updated = items.map((it) => {
-        if (
-          it.ownerUserId === ownerUserId &&
-          it.outletId === outletId &&
-          it.status === "needs_review" &&
-          it.errorCode === "SESSION_ENDED_REVIEW"
-        ) {
-          changes++;
-          return {
-            ...it,
-            status: "queued",
-            errorCode: null,
-            nextRetryAt: null,
-            updatedAt: nowIso,
-          };
-        }
-        return it;
-      });
+  async update(record) {
+    const items = this.#loadAll();
+    const index = items.findIndex(
+      (it) =>
+        it.clientTransactionId === record.clientTransactionId &&
+        it.ownerUserId === record.ownerUserId &&
+        it.outletId === record.outletId,
+    );
 
-      if (changes > 0) {
-        saveAll(updated);
-      }
-      return changes;
-    },
+    if (index === -1) {
+      throw new Error("Transaksi antrean POS tidak ditemukan.");
+    }
 
-    async update(record) {
-      const items = loadAll();
-      const index = items.findIndex(
-        (it) =>
-          it.clientTransactionId === record.clientTransactionId &&
-          it.ownerUserId === record.ownerUserId &&
-          it.outletId === record.outletId,
-      );
+    items[index] = {
+      ...items[index],
+      status: record.status,
+      serverOrderJson: record.serverOrderJson,
+      errorCode: record.errorCode,
+      retryCount: record.retryCount,
+      nextRetryAt: record.nextRetryAt,
+      updatedAt: record.updatedAt,
+    };
 
-      if (index === -1) {
-        throw new Error("Transaksi antrean POS tidak ditemukan.");
-      }
+    this.#saveAll(items);
+  }
+}
 
-      items[index] = {
-        ...items[index],
-        status: record.status,
-        serverOrderJson: record.serverOrderJson,
-        errorCode: record.errorCode,
-        retryCount: record.retryCount,
-        nextRetryAt: record.nextRetryAt,
-        updatedAt: record.updatedAt,
-      };
-
-      saveAll(items);
-    },
-  };
+export function createWebRepository(customStorage = null) {
+  return new WebOutboxRepository(customStorage);
 }

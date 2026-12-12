@@ -1,32 +1,37 @@
-import { createApiClient } from './api.js';
+import { BaseApiClient } from '../core/BaseApiClient.js';
+
+/**
+ * OOP API client for outlet expenses and expense audits.
+ */
+export class ExpensesApiClient extends BaseApiClient {
+  async getExpenses(outletId, params = {}) {
+    return this.request.get(this.buildPath(`/outlets/${outletId}/expenses`, params));
+  }
+
+  async getExpenseCategories() {
+    return this.request.get('/expense-categories');
+  }
+
+  async createExpense(outletId, data) {
+    const response = await this.request.post(`/outlets/${outletId}/expenses`, data);
+    return response.data;
+  }
+
+  async editExpense(outletId, expenseId, data) {
+    const response = await this.request.patch(`/outlets/${outletId}/expenses/${expenseId}`, data);
+    return response.data;
+  }
+
+  async cancelExpense(outletId, expenseId, data) {
+    const response = await this.request.post(`/outlets/${outletId}/expenses/${expenseId}/cancel`, data);
+    return response.data;
+  }
+
+  async getExpenseAudit(outletId, expenseId) {
+    return this.request.get(`/outlets/${outletId}/expenses/${expenseId}/audit`);
+  }
+}
 
 export function createExpensesApi({ request }) {
-  return {
-    async getExpenses(outletId, params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const path = query ? `/outlets/${outletId}/expenses?${query}` : `/outlets/${outletId}/expenses`;
-      const data = await request.get(path);
-      return data;
-    },
-    async getExpenseCategories() {
-      const data = await request.get('/expense-categories');
-      return data;
-    },
-    async createExpense(outletId, data) {
-      const response = await request.post(`/outlets/${outletId}/expenses`, data);
-      return response.data;
-    },
-    async editExpense(outletId, expenseId, data) {
-    const response = await request.patch(`/outlets/${outletId}/expenses/${expenseId}`, data);
-    return response.data;
-    },
-    async cancelExpense(outletId, expenseId, data) {
-    const response = await request.post(`/outlets/${outletId}/expenses/${expenseId}/cancel`, data);
-    return response.data;
-    },
-    async getExpenseAudit(outletId, expenseId) {
-      const data = await request.get(`/outlets/${outletId}/expenses/${expenseId}/audit`);
-      return data;
-    },
-  };
+  return new ExpensesApiClient(request);
 }

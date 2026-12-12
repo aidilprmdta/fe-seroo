@@ -1,16 +1,20 @@
-import { createApiClient } from './api.js';
+import { BaseApiClient } from '../core/BaseApiClient.js';
+
+/**
+ * OOP API client for outlet waste reporting.
+ */
+export class WasteApiClient extends BaseApiClient {
+  async listWaste(outletId, params = {}) {
+    const path = this.buildPath(`/outlets/${outletId}/waste`, params);
+    return this.request.get(path);
+  }
+
+  async createWaste(outletId, data) {
+    const response = await this.request.post(`/outlets/${outletId}/waste`, data);
+    return response.data;
+  }
+}
 
 export function createWasteApi({ request }) {
-  return {
-    async listWaste(outletId, params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const path = query ? `/outlets/${outletId}/waste?${query}` : `/outlets/${outletId}/waste`;
-      const data = await request.get(path);
-      return data;
-    },
-    async createWaste(outletId, data) {
-      const response = await request.post(`/outlets/${outletId}/waste`, data);
-      return response.data;
-    },
-  };
+  return new WasteApiClient(request);
 }

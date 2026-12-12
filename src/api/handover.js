@@ -1,29 +1,35 @@
-import { createApiClient } from './api.js';
+import { BaseApiClient } from '../core/BaseApiClient.js';
 
-// Kontrak: backend/src/shift-handover/routes.js (lihat mobile/docs/mobile/API-CONTRACT.md).
+/**
+ * OOP API client for shift handovers.
+ * Kontrak: backend/src/shift-handover/routes.js (lihat mobile/docs/mobile/API-CONTRACT.md).
+ */
+export class HandoverApiClient extends BaseApiClient {
+  async listHandovers(outletId, params = {}) {
+    const path = this.buildPath(
+      `/outlets/${this.encodeSegment(outletId)}/requests`,
+      params,
+    );
+    return this.request.get(path);
+  }
+
+  async createHandover(outletId, payload) {
+    const response = await this.request.post(
+      `/outlets/${this.encodeSegment(outletId)}/request`,
+      payload,
+    );
+    return response.data;
+  }
+
+  async reviewHandover(outletId, handoverId, payload) {
+    const response = await this.request.patch(
+      `/outlets/${this.encodeSegment(outletId)}/requests/${this.encodeSegment(handoverId)}`,
+      payload,
+    );
+    return response.data;
+  }
+}
+
 export function createHandoverApi({ request }) {
-  return {
-    async listHandovers(outletId, params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const path = query
-        ? `/outlets/${encodeURIComponent(outletId)}/requests?${query}`
-        : `/outlets/${encodeURIComponent(outletId)}/requests`;
-      const data = await request.get(path);
-      return data;
-    },
-    async createHandover(outletId, payload) {
-      const response = await request.post(
-        `/outlets/${encodeURIComponent(outletId)}/request`,
-        payload,
-      );
-      return response.data;
-    },
-    async reviewHandover(outletId, handoverId, payload) {
-      const response = await request.patch(
-        `/outlets/${encodeURIComponent(outletId)}/requests/${encodeURIComponent(handoverId)}`,
-        payload,
-      );
-      return response.data;
-    },
-  };
+  return new HandoverApiClient(request);
 }

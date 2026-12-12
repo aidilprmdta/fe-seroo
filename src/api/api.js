@@ -1,4 +1,6 @@
 // Base API client for Seroo Mobile
+import { AppError } from '../core/AppError.js';
+import { BaseApiClient } from '../core/BaseApiClient.js';
 
 function resolveBaseUrl() {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -144,15 +146,7 @@ export async function fetchText(path, options = {}, isRetry = false) {
   }
 }
 
-export class ApiError extends Error {
-  constructor(message, status = 0, code = 'UNKNOWN', data = null) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.data = data;
-  }
-}
+export class ApiError extends AppError {}
 
 export class ApiTimeoutError extends ApiError {
   constructor(msg = 'Request Timeout') {
@@ -296,10 +290,7 @@ export function createApiRequestWrapper(apiRequest) {
 }
 
 // Auth API
-export class AuthApi {
-  constructor(request) {
-    this.request = request;
-  }
+export class AuthApi extends BaseApiClient {
   async login(email, password, deviceName) {
     const response = await this.request.post('/auth/login', {
       email, password, deviceName,
@@ -331,8 +322,7 @@ export class AuthApi {
 }
 
 // Dashboard API
-export class DashboardApi {
-  constructor(request) { this.request = request; }
+export class DashboardApi extends BaseApiClient {
   async getDashboard(outletId) {
     const response = await this.request.get(`/outlets/${outletId}/dashboard`);
     return response.data;
@@ -340,11 +330,9 @@ export class DashboardApi {
 }
 
 // Catalog API
-export class CatalogApi {
-  constructor(request) { this.request = request; }
+export class CatalogApi extends BaseApiClient {
   async getCatalog(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/catalog?${query}` : `/outlets/${outletId}/catalog`;
+    const path = this.buildPath(`/outlets/${outletId}/catalog`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -370,8 +358,7 @@ export class CatalogApi {
 }
 
 // Orders API
-export class OrdersApi {
-  constructor(request) { this.request = request; }
+export class OrdersApi extends BaseApiClient {
   async createOrder(outletId, orderData) {
     const response = await this.request.post(`/outlets/${outletId}/orders`, orderData);
     return response.data;
@@ -381,8 +368,7 @@ export class OrdersApi {
     return response.data;
   }
   async listOrders(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/orders?${query}` : `/outlets/${outletId}/orders`;
+    const path = this.buildPath(`/outlets/${outletId}/orders`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -400,17 +386,14 @@ export class OrdersApi {
 }
 
 // Inventory API
-export class InventoryApi {
-  constructor(request) { this.request = request; }
+export class InventoryApi extends BaseApiClient {
   async getStock(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/stocks?${query}` : `/outlets/${outletId}/stocks`;
+    const path = this.buildPath(`/outlets/${outletId}/stocks`, params);
     const response = await this.request.get(path);
     return response.data;
   }
   async getStockMovements(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/stock-movements?${query}` : `/outlets/${outletId}/stock-movements`;
+    const path = this.buildPath(`/outlets/${outletId}/stock-movements`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -425,11 +408,9 @@ export class InventoryApi {
 }
 
 // Stock Requests API
-export class StockRequestsApi {
-  constructor(request) { this.request = request; }
+export class StockRequestsApi extends BaseApiClient {
   async listRequests(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/stock-requests?${query}` : `/outlets/${outletId}/stock-requests`;
+    const path = this.buildPath(`/outlets/${outletId}/stock-requests`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -444,11 +425,9 @@ export class StockRequestsApi {
 }
 
 // Waste API
-export class WasteApi {
-  constructor(request) { this.request = request; }
+export class WasteApi extends BaseApiClient {
   async listWaste(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/waste?${query}` : `/outlets/${outletId}/waste`;
+    const path = this.buildPath(`/outlets/${outletId}/waste`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -459,11 +438,9 @@ export class WasteApi {
 }
 
 // Expenses API
-export class ExpensesApi {
-  constructor(request) { this.request = request; }
+export class ExpensesApi extends BaseApiClient {
   async getExpenses(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/expenses?${query}` : `/outlets/${outletId}/expenses`;
+    const path = this.buildPath(`/outlets/${outletId}/expenses`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -490,11 +467,9 @@ export class ExpensesApi {
 }
 
 // Closings API
-export class ClosingsApi {
-  constructor(request) { this.request = request; }
+export class ClosingsApi extends BaseApiClient {
   async listClosings(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/closings?${query}` : `/outlets/${outletId}/closings`;
+    const path = this.buildPath(`/outlets/${outletId}/closings`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -517,8 +492,7 @@ export class ClosingsApi {
 }
 
 // Reports API
-export class ReportsApi {
-  constructor(request) { this.request = request; }
+export class ReportsApi extends BaseApiClient {
   async getDailyReport(outletId, date) {
     const response = await this.request.get(`/outlets/${outletId}/reports/daily?date=${date}`);
     return response.data;
@@ -536,8 +510,7 @@ export class ReportsApi {
 }
 
 // Outlets API
-export class OutletsApi {
-  constructor(request) { this.request = request; }
+export class OutletsApi extends BaseApiClient {
   async listOutlets() {
     const response = await this.request.get('/outlets');
     return response.data;
@@ -547,8 +520,7 @@ export class OutletsApi {
     return response.data;
   }
   async getMembers(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/outlets/${outletId}/members?${query}` : `/outlets/${outletId}/members`;
+    const path = this.buildPath(`/outlets/${outletId}/members`, params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -566,11 +538,9 @@ export class OutletsApi {
 }
 
 // Admin API (Admin Pusat only)
-export class AdminApi {
-  constructor(request) { this.request = request; }
+export class AdminApi extends BaseApiClient {
   async listAccounts(params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query ? `/admin/accounts?${query}` : `/admin/accounts`;
+    const path = this.buildPath('/admin/accounts', params);
     const response = await this.request.get(path);
     return response.data;
   }
@@ -593,13 +563,9 @@ export class AdminApi {
 }
 
 // Loss Reports API
-export class LossReportsApi {
-  constructor(request) { this.request = request; }
+export class LossReportsApi extends BaseApiClient {
   async listLossReports(outletId, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const path = query
-      ? `/outlets/${encodeURIComponent(outletId)}/loss-reports?${query}`
-      : `/outlets/${encodeURIComponent(outletId)}/loss-reports`;
+    const path = this.buildPath(`/outlets/${this.encodeSegment(outletId)}/loss-reports`, params);
     const response = await this.request.get(path);
     return response?.data ?? response;
   }

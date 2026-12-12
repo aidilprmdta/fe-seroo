@@ -1,31 +1,34 @@
-import { createApiClient } from './api.js';
+import { BaseApiClient } from '../core/BaseApiClient.js';
+
+/**
+ * OOP API client for outlets and outlet membership access.
+ */
+export class OutletAccessApiClient extends BaseApiClient {
+  async listOutlets() {
+    return this.request.get('/outlets');
+  }
+
+  async getOutlet(outletId) {
+    return this.request.get(`/outlets/${outletId}`);
+  }
+
+  async getMembers(outletId, params = {}) {
+    return this.request.get(this.buildPath(`/outlets/${outletId}/members`, params));
+  }
+
+  async assignMember(outletId, data) {
+    const response = await this.request.post(`/outlets/${outletId}/members`, data);
+    return response.data;
+  }
+
+  async removeMember(outletId, memberId, options = {}) {
+    const path = `/outlets/${this.encodeSegment(outletId)}/members/${this.encodeSegment(memberId)}`;
+    return typeof this.request.delete === 'function'
+      ? this.request.delete(path, options)
+      : this.request.del(path, options);
+  }
+}
 
 export function createOutletAccessApi({ request }) {
-  return {
-    async listOutlets() {
-      const data = await request.get('/outlets');
-      return data;
-    },
-    async getOutlet(outletId) {
-      const data = await request.get(`/outlets/${outletId}`);
-      return data;
-    },
-    async getMembers(outletId, params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const path = query ? `/outlets/${outletId}/members?${query}` : `/outlets/${outletId}/members`;
-      const data = await request.get(path);
-      return data;
-    },
-    async assignMember(outletId, data) {
-      const response = await request.post(`/outlets/${outletId}/members`, data);
-      return response.data;
-    },
-    async removeMember(outletId, memberId, options = {}) {
-      const path = `/outlets/${encodeURIComponent(outletId)}/members/${encodeURIComponent(memberId)}`;
-      const data = await (typeof request.delete === 'function'
-        ? request.delete(path, options)
-        : request.del(path, options));
-      return data;
-    },
-  };
+  return new OutletAccessApiClient(request);
 }
