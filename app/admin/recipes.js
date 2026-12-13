@@ -37,24 +37,38 @@ export default function AdminRecipesScreen() {
   const loadMasters = useCallback(async () => {
     try {
       const request = getRequest();
-      const [catalog, ingredientRows] = await Promise.all([
+      const [catalogResult, ingredientsResult] = await Promise.allSettled([
         createCatalogApi({ request }).getAdminProducts(),
         createRecipeApi({ request }).listIngredients(),
       ]);
-      const products = catalog?.data?.products || [];
-      setVariants(
-        products.flatMap((product) =>
-          (product.variants || [])
-            .filter((variant) => variant.isActive !== false)
-            .map((variant) => ({
-              id: variant.id,
-              productName: product.name,
-              variantName: variant.name,
-            })),
-        ),
-      );
-      setIngredients(ingredientRows);
-      setError(null);
+      const errors = [];
+
+      if (catalogResult.status === 'fulfilled') {
+        const products = catalogResult.value?.data?.products || [];
+        setVariants(
+          products.flatMap((product) =>
+            (product.variants || [])
+              .filter((variant) => variant.isActive !== false)
+              .map((variant) => ({
+                id: variant.id,
+                productName: product.name,
+                variantName: variant.name,
+              })),
+          ),
+        );
+      } else {
+        setVariants([]);
+        errors.push(catalogResult.reason?.message || 'Data katalog gagal dimuat.');
+      }
+
+      if (ingredientsResult.status === 'fulfilled') {
+        setIngredients(ingredientsResult.value);
+      } else {
+        setIngredients([]);
+        errors.push(ingredientsResult.reason?.message || 'Data bahan baku resep gagal dimuat.');
+      }
+
+      setError(errors.length > 0 ? errors.join(' ') : null);
     } catch (err) {
       setError(err?.message || 'Data katalog dan bahan baku gagal dimuat.');
     } finally {

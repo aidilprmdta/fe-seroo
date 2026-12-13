@@ -281,6 +281,8 @@ export function createApiRequestWrapper(apiRequest) {
   request.get = (path, options = {}) => request(path, { ...options, method: 'GET' });
   request.post = (path, body = null, options = {}) =>
     request(path, { ...options, method: 'POST', body: body !== null ? JSON.stringify(body) : null });
+  request.put = (path, body = null, options = {}) =>
+    request(path, { ...options, method: 'PUT', body: body !== null ? JSON.stringify(body) : null });
   request.patch = (path, body = null, options = {}) =>
     request(path, { ...options, method: 'PATCH', body: body !== null ? JSON.stringify(body) : null });
   request.del = (path, options = {}) => request(path, { ...options, method: 'DELETE' });

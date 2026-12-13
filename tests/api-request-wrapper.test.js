@@ -21,6 +21,11 @@ test("wrapper API menambah prefix /api/v1 dan mengembalikan envelope data", asyn
   assert.equal(calls[2].options.method, "POST");
   assert.deepEqual(JSON.parse(calls[2].options.body), { code: "A", name: "A" });
 
+  await request.put("/recipes/variants/var-1", { items: [{ inventoryItemId: "item-1", quantity: "15" }] });
+  assert.equal(calls[3].path, "/api/v1/recipes/variants/var-1");
+  assert.equal(calls[3].options.method, "PUT");
+  assert.deepEqual(JSON.parse(calls[3].options.body), { items: [{ inventoryItemId: "item-1", quantity: "15" }] });
+
   await request.delete("/outlets/out-a/members/user-1");
-  assert.equal(calls[3].options.method, "DELETE");
+  assert.equal(calls[4].options.method, "DELETE");
 });
